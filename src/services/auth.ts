@@ -19,6 +19,21 @@ import {
 
 export * from './auth-session';
 
+function isCloudUnreachableError(err: unknown): boolean {
+  const msg = (err instanceof Error ? err.message : String(err || '')).toLowerCase();
+  const name = err instanceof Error ? err.name.toLowerCase() : '';
+  return (
+    name.includes('authretryablefetcherror') ||
+    msg.includes('failed to fetch') ||
+    msg.includes('fetch failed') ||
+    msg.includes('networkerror') ||
+    msg.includes('enotfound') ||
+    msg.includes('timeout') ||
+    msg.includes('503') ||
+    msg.includes('540')
+  );
+}
+
 /**
  * 1-Click quick login as Dr. Golam Sarowar for testing or owner convenience.
  */
@@ -110,8 +125,30 @@ export async function loginDoctor(email: string, password: string): Promise<Auth
     throw new Error('অফলাইনে লগইন করতে পূর্বে অন্তত একবার এই ডিভাইসে লগইন করা থাকতে হবে।');
   }
 
-  const { data, error } = await client.auth.signInWithPassword({ email: trimmedEmail, password });
-  if (error) throw error;
+  let data: { user: any } = { user: null };
+  try {
+    const res = await client.auth.signInWithPassword({ email: trimmedEmail, password });
+    if (res.error) {
+      if (isCloudUnreachableError(res.error)) {
+        const cached = getCachedSession();
+        if (cached && cached.email.toLowerCase() === trimmedEmail) {
+          return cached;
+        }
+        throw new Error('CLOUD_UNREACHABLE: ক্লাউড সার্ভার (Supabase) বর্তমানে বন্ধ বা সংযোগ বিচ্ছিন্ন।');
+      }
+      throw res.error;
+    }
+    data = res.data;
+  } catch (err) {
+    if (isCloudUnreachableError(err)) {
+      const cached = getCachedSession();
+      if (cached && cached.email.toLowerCase() === trimmedEmail) {
+        return cached;
+      }
+      throw new Error('CLOUD_UNREACHABLE: ক্লাউড সার্ভার (Supabase) বর্তমানে বন্ধ বা সংযোগ বিচ্ছিন্ন।');
+    }
+    throw err;
+  }
   if (!data.user) throw new Error('লগইন ব্যর্থ হয়েছে: কোনো ইউজার পাওয়া যায়নি।');
 
   const tenantId = (data.user.user_metadata?.tenant_id as string) || data.user.id;
@@ -217,32 +254,47 @@ export async function signUpDoctor(
   };
 
   if (client && navigator.onLine) {
-    const { data, error } = await client.auth.signUp({
-      email: trimmedEmail,
-      password,
-      options: {
-        data: {
-          tenant_id: newTenantId,
-          clinic_name: localTenant.clinic_name,
-          doctor_name: localTenant.doctor_name,
-          specialty: localTenant.specialty,
-          degrees: localTenant.degrees,
-        },
-      },
-    });
-
-    if (error) throw error;
-    if (data?.user) session.userId = data.user.id;
-
     try {
-      const { error: tenantErr } = await client.from('tenants').upsert(localTenant);
-      if (tenantErr) {
-        console.warn('Could not insert tenant to Supabase:', tenantErr.message);
-        localTenant.sync_status = 'pending';
+      const { data, error } = await client.auth.signUp({
+        email: trimmedEmail,
+        password,
+        options: {
+          data: {
+            tenant_id: newTenantId,
+            clinic_name: localTenant.clinic_name,
+            doctor_name: localTenant.doctor_name,
+            specialty: localTenant.specialty,
+            degrees: localTenant.degrees,
+          },
+        },
+      });
+
+      if (error) {
+        if (isCloudUnreachableError(error)) {
+          localTenant.sync_status = 'pending';
+        } else {
+          throw error;
+        }
+      } else {
+        if (data?.user) session.userId = data.user.id;
+        try {
+          const { error: tenantErr } = await client.from('tenants').upsert(localTenant);
+          if (tenantErr) {
+            console.warn('Could not insert tenant to Supabase:', tenantErr.message);
+            localTenant.sync_status = 'pending';
+          }
+        } catch (e) {
+          console.warn('Could not contact Supabase cloud during signup:', e);
+          localTenant.sync_status = 'pending';
+        }
       }
-    } catch (e) {
-      console.warn('Could not contact Supabase cloud during signup:', e);
-      localTenant.sync_status = 'pending';
+    } catch (err) {
+      if (isCloudUnreachableError(err)) {
+        console.warn('Supabase unreachable during signup; continuing in offline-first mode.');
+        localTenant.sync_status = 'pending';
+      } else {
+        throw err;
+      }
     }
   }
 

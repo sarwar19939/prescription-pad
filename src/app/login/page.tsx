@@ -168,16 +168,13 @@ function LoginFormContent() {
     }
   };
 
+  const errLower = error?.toLowerCase() ?? '';
   const isQuotaError = Boolean(
-    error &&
-      (error.toLowerCase().includes('quotaexceedederror') ||
-        error.toLowerCase().includes('backing store') ||
-        error.toLowerCase().includes('full disk') ||
-        error.toLowerCase().includes('storage quota'))
+    errLower && (errLower.includes('quotaexceedederror') || errLower.includes('backing store') || errLower.includes('full disk') || errLower.includes('storage quota'))
   );
-
-  const isEmailNotConfirmed = Boolean(
-    error && error.toLowerCase().includes('email not confirmed')
+  const isEmailNotConfirmed = errLower.includes('email not confirmed');
+  const isCloudUnreachable = Boolean(
+    error && (error.includes('CLOUD_UNREACHABLE') || errLower.includes('failed to fetch') || errLower.includes('enotfound'))
   );
 
   return (
@@ -219,6 +216,16 @@ function LoginFormContent() {
                     onResend={handleResendConfirm}
                     onInstantLogin={handleInstantLogin}
                   />
+                )}
+
+                {isCloudUnreachable && (
+                  <button
+                    type="button"
+                    onClick={handleInstantLogin}
+                    className="w-full h-8 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-xs"
+                  >
+                    ক্লাউড ছাড়াই অফলাইন চেম্বারে প্রবেশ করুন →
+                  </button>
                 )}
 
                 {isQuotaError && <QuotaAlert onResetDatabase={handleResetDatabase} />}
