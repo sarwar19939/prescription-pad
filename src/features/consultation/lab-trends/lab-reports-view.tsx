@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { format } from 'date-fns';
+import { safeFormatDate } from '@/lib/dateUtils';
 import { FileText, FlaskConical, Plus, Sparkles, TrendingUp } from 'lucide-react';
 
 import { db } from '@/db/localDb';
@@ -98,7 +98,7 @@ export function LabReportsView({ patient, encounterId }: LabReportsViewProps) {
                   <div>
                     <h4 className="font-bold text-base text-slate-900">{r.test_name}</h4>
                     <span className="text-xs text-slate-500 font-medium">
-                      Report Date: {format(new Date(r.report_date + 'T00:00:00'), 'dd MMMM yyyy')}
+                      Report Date: {safeFormatDate(r.report_date, 'dd MMMM yyyy', r.report_date)}
                     </span>
                   </div>
                   {r.abnormality_flags.length > 0 && (

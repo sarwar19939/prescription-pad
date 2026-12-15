@@ -10,7 +10,7 @@
  * - Dynamic column width ratios (25/75, 30/70, 35/65, 40/60).
  * - Clean O/E: ONLY physician manual examination is printed; AI notes are excluded.
  */
-import { format } from 'date-fns';
+import { safeFormatDate, toDateKey } from '@/lib/dateUtils';
 import {
   formatSubcontinentRxLine,
   stripAiGeneratedFindings,
@@ -256,10 +256,10 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
             {(encounter.follow_up_text || encounter.follow_up_date) && (
               <div className={`mb-1.5 ${baseFontSizeClass} font-bold text-neutral-900 border-l-2 ${theme.borderClass} pl-2 py-0.5 bg-slate-50 rounded-r`}>
                 Next Visit / Follow-up:{' '}
-                {encounter.follow_up_text || format(new Date(encounter.follow_up_date! + 'T00:00:00'), 'dd/MM/yyyy')}
-                {encounter.follow_up_text && encounter.follow_up_date && !encounter.follow_up_text.includes(encounter.follow_up_date) && (
+                {encounter.follow_up_text || safeFormatDate(encounter.follow_up_date, 'dd/MM/yyyy')}
+                {encounter.follow_up_text && encounter.follow_up_date && !encounter.follow_up_text.includes(toDateKey(encounter.follow_up_date)) && (
                   <span className="font-normal text-[10px] text-neutral-600 ml-1">
-                    ({format(new Date(encounter.follow_up_date + 'T00:00:00'), 'dd/MM/yyyy')})
+                    ({safeFormatDate(encounter.follow_up_date, 'dd/MM/yyyy')})
                   </span>
                 )}
               </div>

@@ -41,14 +41,14 @@ export function PatientBanner({
         )}
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-1.5">
-        {patient.chronic_conditions.map((c) => (
+        {(patient.chronic_conditions ?? []).map((c) => (
           <Badge key={c} variant="outline" className="bg-slate-50 text-slate-700 border-slate-200 text-xs font-medium px-2 py-0.5 rounded-md">
             {c}
           </Badge>
         ))}
-        {patient.allergies.length > 0 && (
+        {(patient.allergies ?? []).length > 0 && (
           <>
-            {patient.allergies.map((a) => (
+            {(patient.allergies ?? []).map((a) => (
               <Badge
                 key={a}
                 variant="destructive"
@@ -60,7 +60,7 @@ export function PatientBanner({
             ))}
           </>
         )}
-        {patient.chronic_conditions.length === 0 && patient.allergies.length === 0 && (
+        {(patient.chronic_conditions ?? []).length === 0 && (patient.allergies ?? []).length === 0 && (
           <span className="text-xs text-slate-400">No chronic conditions or allergies on record.</span>
         )}
       </div>

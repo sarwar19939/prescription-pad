@@ -58,7 +58,7 @@ export function SyncStatusBadge() {
     // Start 5-minute recurring background sync and online event listener
     const stop = startSyncScheduler();
     const unsub = subscribeSyncState((state) => {
-      if (state.syncing !== undefined) setSyncing(state.syncing);
+      if ('syncing' in state && state.syncing !== undefined) setSyncing(state.syncing);
       else setSyncing(false);
     });
     return () => {

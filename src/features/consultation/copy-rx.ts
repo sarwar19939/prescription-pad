@@ -6,6 +6,7 @@
 import { format } from 'date-fns';
 
 import { db } from '@/db/localDb';
+import { toDateKey } from '@/lib/dateUtils';
 import { generateUUID } from '@/lib/uuid';
 import type { Encounter, Patient, PrescriptionItem } from '@/types/schema';
 
@@ -15,11 +16,22 @@ export function todayKey(): string {
 
 export async function findTodayEncounter(patientId: string): Promise<Encounter | undefined> {
   const today = todayKey();
-  return db.encounters
+  const all = await db.encounters
     .where('patient_id')
     .equals(patientId)
-    .and((e) => e.visit_date === today)
-    .first();
+    .toArray();
+  const todays = all.filter((e) => toDateKey(e.visit_date) === today);
+  if (todays.length === 0) return undefined;
+  todays.sort((a, b) => (b.updated_at || '').localeCompare(a.updated_at || ''));
+  return (
+    todays.find(
+      (e) =>
+        (e.chief_complaints?.length || 0) > 0 ||
+        (e.diagnosis?.length || 0) > 0 ||
+        (e.advice?.length || 0) > 0 ||
+        Boolean(e.clinical_findings?.trim()),
+    ) ?? todays[0]
+  );
 }
 
 export function buildDraftEncounter(patient: Patient): Encounter {

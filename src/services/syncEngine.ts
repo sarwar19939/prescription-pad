@@ -4,7 +4,7 @@
  * Synchronizes local Dexie.js (IndexedDB) with Supabase (PostgreSQL).
  * - Push: drains pending local records to Supabase using upsert.
  * - Pull: downloads remote changes since last_sync_timestamp with conflict resolution.
- * - Conflict resolution: local 'pending' records with newer timestamps take priority.
+ * - Normalizes remote timestamps & arrays so Postgres timestamptz never breaks local date keys.
  */
 import { db } from '@/db/localDb';
 import { getSupabaseClient } from '@/db/supabase';
@@ -20,6 +20,10 @@ import type {
 import {
   FIVE_MINUTES_MS,
   getLastSyncTimestamp,
+  normalizeRemoteEncounter,
+  normalizeRemotePatient,
+  normalizeRemoteReport,
+  normalizeRemoteRxItem,
   setLastSyncTimestamp,
   type SyncResult,
 } from './syncTypes';
@@ -30,21 +34,20 @@ let isSyncRunning = false;
 let syncIntervalId: ReturnType<typeof setInterval> | null = null;
 const listeners = new Set<(result: SyncResult | { syncing: boolean }) => void>();
 
-export function subscribeSyncState(fn: (state: any) => void): () => void {
+export function subscribeSyncState(fn: (state: SyncResult | { syncing: boolean }) => void): () => void {
   listeners.add(fn);
   return () => listeners.delete(fn);
 }
 
-function notify(data: any) {
+function notify(data: SyncResult | { syncing: boolean }) {
   listeners.forEach((l) => l(data));
 }
 
-/**
- * Merges pulled remote records into local Dexie while respecting local pending changes.
- */
-async function mergeRemoteRecords<T extends { id: string; updated_at?: string; sync_status?: any }>(
+async function mergeRemoteRecords<T extends { id: string; updated_at?: string; sync_status?: string }>(
   table: any,
   remoteRecords: T[],
+  justPushedIds: Set<string>,
+  normalize?: (r: T) => T,
 ): Promise<number> {
   if (!remoteRecords || remoteRecords.length === 0) return 0;
 
@@ -53,15 +56,17 @@ async function mergeRemoteRecords<T extends { id: string; updated_at?: string; s
   const localMap = new Map<string, T>(localExisting.map((l: T) => [l.id, l]));
 
   const toPut: T[] = [];
-  for (const remote of remoteRecords) {
+  for (const raw of remoteRecords) {
+    if (justPushedIds.has(raw.id)) continue;
+
+    const remote = normalize ? normalize(raw) : { ...raw, sync_status: 'synced' as const };
     const local = localMap.get(remote.id);
     if (local && local.sync_status === 'pending') {
-      // Local has unpushed offline changes: keep local if newer or equal
       const localTime = local.updated_at ? new Date(local.updated_at).getTime() : 0;
       const remoteTime = remote.updated_at ? new Date(remote.updated_at).getTime() : 0;
       if (localTime >= remoteTime) continue;
     }
-    toPut.push({ ...remote, sync_status: 'synced' as const });
+    toPut.push(remote);
   }
 
   if (toPut.length > 0) {
@@ -70,9 +75,7 @@ async function mergeRemoteRecords<T extends { id: string; updated_at?: string; s
   return toPut.length;
 }
 
-/**
- * Runs a full bidirectional sync cycle.
- */
+/** Runs a full bidirectional sync cycle. */
 export async function runSync(options?: { force?: boolean }): Promise<SyncResult> {
   if (isSyncRunning) {
     return {
@@ -103,117 +106,52 @@ export async function runSync(options?: { force?: boolean }): Promise<SyncResult
   let pushedCount = 0;
   let pulledCount = 0;
   const syncStartTime = new Date().toISOString();
+  const justPushedIds = new Set<string>();
 
   try {
-    // -------------------------------------------------------------
     // 1. PUSH PHASE: local 'pending' -> cloud (tenant-isolated)
-    // -------------------------------------------------------------
-    const pendingTenants = await db.tenants
-      .where('id')
-      .equals(tenantId)
-      .and((t) => t.sync_status === 'pending')
-      .toArray();
+    const [pendingTenants, pendingPatients, pendingEncounters, pendingRxItems, pendingReports, pendingTemplates] =
+      await Promise.all([
+        db.tenants.where('id').equals(tenantId).and((t) => t.sync_status === 'pending').toArray(),
+        db.patients.where('tenant_id').equals(tenantId).and((p) => p.sync_status === 'pending').toArray(),
+        db.encounters.where('tenant_id').equals(tenantId).and((e) => e.sync_status === 'pending').toArray(),
+        db.prescription_items.where('tenant_id').equals(tenantId).and((i) => i.sync_status === 'pending').toArray(),
+        db.investigation_reports.where('tenant_id').equals(tenantId).and((r) => r.sync_status === 'pending').toArray(),
+        db.prescription_templates.where('tenant_id').equals(tenantId).and((t) => t.sync_status === 'pending').toArray(),
+      ]);
 
-    const pendingPatients = await db.patients
-      .where('tenant_id')
-      .equals(tenantId)
-      .and((p) => p.sync_status === 'pending')
-      .toArray();
-
-    const pendingEncounters = await db.encounters
-      .where('tenant_id')
-      .equals(tenantId)
-      .and((e) => e.sync_status === 'pending')
-      .toArray();
-
-    const pendingRxItems = await db.prescription_items
-      .where('tenant_id')
-      .equals(tenantId)
-      .and((i) => i.sync_status === 'pending')
-      .toArray();
-
-    const pendingReports = await db.investigation_reports
-      .where('tenant_id')
-      .equals(tenantId)
-      .and((r) => r.sync_status === 'pending')
-      .toArray();
-
-    const pendingTemplates = await db.prescription_templates
-      .where('tenant_id')
-      .equals(tenantId)
-      .and((t) => t.sync_status === 'pending')
-      .toArray();
-
-    // Push Tenants
-    if (pendingTenants.length > 0) {
-      const { error } = await client.from('tenants').upsert(pendingTenants);
-      if (error) errors.push(`Tenants push error: ${error.message}`);
-      else {
-        await db.tenants.where('id').anyOf(pendingTenants.map((t) => t.id)).modify({ sync_status: 'synced' });
-        pushedCount += pendingTenants.length;
+    const pushTable = async <T extends { id: string }>(
+      name: string,
+      rows: T[],
+      dexieTable: any,
+      sanitize?: (r: T) => Record<string, unknown>,
+    ) => {
+      if (rows.length === 0) return;
+      const payload = rows.map((r) => ({ ...(sanitize ? sanitize(r) : r), sync_status: 'synced' }));
+      const { error } = await client.from(name).upsert(payload);
+      if (error) {
+        errors.push(`${name} push error: ${error.message}`);
+      } else {
+        const ids = rows.map((r) => r.id);
+        ids.forEach((id) => justPushedIds.add(id));
+        await dexieTable.where('id').anyOf(ids).modify({ sync_status: 'synced' });
+        pushedCount += rows.length;
       }
-    }
+    };
 
-    // Push Patients
-    if (pendingPatients.length > 0) {
-      const { error } = await client.from('patients').upsert(pendingPatients);
-      if (error) errors.push(`Patients push error: ${error.message}`);
-      else {
-        await db.patients.where('id').anyOf(pendingPatients.map((p) => p.id)).modify({ sync_status: 'synced' });
-        pushedCount += pendingPatients.length;
-      }
-    }
+    await pushTable('tenants', pendingTenants, db.tenants);
+    await pushTable('patients', pendingPatients, db.patients);
+    await pushTable('encounters', pendingEncounters, db.encounters);
+    await pushTable('prescription_items', pendingRxItems, db.prescription_items);
+    await pushTable('investigation_reports', pendingReports, db.investigation_reports, (r) => {
+      const { local_file_blob: _blob, ...rest } = r;
+      return rest;
+    });
+    await pushTable('prescription_templates', pendingTemplates, db.prescription_templates);
 
-    // Push Encounters
-    if (pendingEncounters.length > 0) {
-      const { error } = await client.from('encounters').upsert(pendingEncounters);
-      if (error) errors.push(`Encounters push error: ${error.message}`);
-      else {
-        await db.encounters.where('id').anyOf(pendingEncounters.map((e) => e.id)).modify({ sync_status: 'synced' });
-        pushedCount += pendingEncounters.length;
-      }
-    }
-
-    // Push Prescription Items
-    if (pendingRxItems.length > 0) {
-      const { error } = await client.from('prescription_items').upsert(pendingRxItems);
-      if (error) errors.push(`Prescription items push error: ${error.message}`);
-      else {
-        await db.prescription_items.where('id').anyOf(pendingRxItems.map((r) => r.id)).modify({ sync_status: 'synced' });
-        pushedCount += pendingRxItems.length;
-      }
-    }
-
-    // Push Investigation Reports (strip Blob)
-    if (pendingReports.length > 0) {
-      const sanitizedReports = pendingReports.map((r) => {
-        const { local_file_blob, ...rest } = r;
-        return rest;
-      });
-      const { error } = await client.from('investigation_reports').upsert(sanitizedReports);
-      if (error) errors.push(`Investigation reports push error: ${error.message}`);
-      else {
-        await db.investigation_reports.where('id').anyOf(pendingReports.map((r) => r.id)).modify({ sync_status: 'synced' });
-        pushedCount += pendingReports.length;
-      }
-    }
-
-    // Push Prescription Templates
-    if (pendingTemplates.length > 0) {
-      const { error } = await client.from('prescription_templates').upsert(pendingTemplates);
-      if (error) errors.push(`Templates push error: ${error.message}`);
-      else {
-        await db.prescription_templates.where('id').anyOf(pendingTemplates.map((t) => t.id)).modify({ sync_status: 'synced' });
-        pushedCount += pendingTemplates.length;
-      }
-    }
-
-    // -------------------------------------------------------------
     // 2. PULL PHASE: cloud records updated > last_sync -> local Dexie
-    // -------------------------------------------------------------
     const lastSync = getLastSyncTimestamp(tenantId);
 
-    // Pull Tenant profile
     const { data: remoteTenant, error: errTenant } = await client
       .from('tenants')
       .select('*')
@@ -222,55 +160,30 @@ export async function runSync(options?: { force?: boolean }): Promise<SyncResult
       .maybeSingle();
 
     if (errTenant) errors.push(`Tenant pull error: ${errTenant.message}`);
-    else if (remoteTenant) {
+    else if (remoteTenant && !justPushedIds.has((remoteTenant as Tenant).id)) {
       await db.tenants.put({ ...(remoteTenant as Tenant), sync_status: 'synced' as const });
       pulledCount += 1;
     }
 
-    // Pull Patients
-    const { data: remotePatients, error: errPatients } = await client
-      .from('patients')
-      .select('*')
-      .eq('tenant_id', tenantId)
-      .gt('updated_at', lastSync);
-    if (errPatients) errors.push(`Patients pull error: ${errPatients.message}`);
-    else if (remotePatients) pulledCount += await mergeRemoteRecords(db.patients, remotePatients as Patient[]);
+    const pullTable = async <T extends { id: string; updated_at?: string; sync_status?: string }>(
+      name: string,
+      dexieTable: any,
+      normalize?: (r: T) => T,
+    ) => {
+      const { data, error } = await client
+        .from(name)
+        .select('*')
+        .eq('tenant_id', tenantId)
+        .gt('updated_at', lastSync);
+      if (error) errors.push(`${name} pull error: ${error.message}`);
+      else if (data) pulledCount += await mergeRemoteRecords(dexieTable, data as T[], justPushedIds, normalize);
+    };
 
-    // Pull Encounters
-    const { data: remoteEncounters, error: errEncounters } = await client
-      .from('encounters')
-      .select('*')
-      .eq('tenant_id', tenantId)
-      .gt('updated_at', lastSync);
-    if (errEncounters) errors.push(`Encounters pull error: ${errEncounters.message}`);
-    else if (remoteEncounters) pulledCount += await mergeRemoteRecords(db.encounters, remoteEncounters as Encounter[]);
-
-    // Pull Prescription Items
-    const { data: remoteItems, error: errItems } = await client
-      .from('prescription_items')
-      .select('*')
-      .eq('tenant_id', tenantId)
-      .gt('updated_at', lastSync);
-    if (errItems) errors.push(`Prescription items pull error: ${errItems.message}`);
-    else if (remoteItems) pulledCount += await mergeRemoteRecords(db.prescription_items, remoteItems as PrescriptionItem[]);
-
-    // Pull Investigation Reports
-    const { data: remoteReports, error: errReports } = await client
-      .from('investigation_reports')
-      .select('*')
-      .eq('tenant_id', tenantId)
-      .gt('updated_at', lastSync);
-    if (errReports) errors.push(`Investigation reports pull error: ${errReports.message}`);
-    else if (remoteReports) pulledCount += await mergeRemoteRecords(db.investigation_reports, remoteReports as InvestigationReport[]);
-
-    // Pull Prescription Templates
-    const { data: remoteTemplates, error: errTemplates } = await client
-      .from('prescription_templates')
-      .select('*')
-      .eq('tenant_id', tenantId)
-      .gt('updated_at', lastSync);
-    if (errTemplates) errors.push(`Templates pull error: ${errTemplates.message}`);
-    else if (remoteTemplates) pulledCount += await mergeRemoteRecords(db.prescription_templates, remoteTemplates as PrescriptionTemplate[]);
+    await pullTable<Patient>('patients', db.patients, normalizeRemotePatient);
+    await pullTable<Encounter>('encounters', db.encounters, normalizeRemoteEncounter);
+    await pullTable<PrescriptionItem>('prescription_items', db.prescription_items, normalizeRemoteRxItem);
+    await pullTable<InvestigationReport>('investigation_reports', db.investigation_reports, normalizeRemoteReport);
+    await pullTable<PrescriptionTemplate>('prescription_templates', db.prescription_templates);
 
     setLastSyncTimestamp(tenantId, syncStartTime);
   } catch (e) {
@@ -289,9 +202,7 @@ export async function runSync(options?: { force?: boolean }): Promise<SyncResult
   }
 }
 
-/**
- * Initializes automatic background synchronization.
- */
+/** Initializes automatic background synchronization. */
 export function startSyncScheduler(): () => void {
   if (typeof window === 'undefined') return () => {};
 

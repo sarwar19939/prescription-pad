@@ -15,6 +15,7 @@ import { formatSubcontinentRxLine } from '@/lib/prescriptionFormatters';
 import type { Encounter, InvestigationReport, Patient } from '@/types/schema';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import { safeFormatDate, toDateKey } from '@/lib/dateUtils';
 import { format } from 'date-fns';
 
 interface TimelineItem {
@@ -80,8 +81,10 @@ export function HistoryTimeline({ patient }: { patient: Patient }) {
           const id = item.encounter?.id ?? item.report?.id ?? item.date;
           const expanded = expandedIds.has(id);
           const fmtDate = (d: string) =>
-            d.includes('T') ? format(new Date(d), 'd MMM yyyy, h:mm a') : format(new Date(d + 'T00:00:00'), 'd MMM yyyy');
-          const isToday = item.kind === 'encounter' && item.encounter && item.date === format(new Date(), 'yyyy-MM-dd');
+            d.includes('T')
+              ? safeFormatDate(d, 'd MMM yyyy, h:mm a', d)
+              : safeFormatDate(d, 'd MMM yyyy', d);
+          const isToday = item.kind === 'encounter' && item.encounter && toDateKey(item.date) === format(new Date(), 'yyyy-MM-dd');
           return (
             <li key={id} className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs transition-all">
               <button

@@ -4,7 +4,7 @@
  * PrintableRxHeader — Dedicated Print Letterhead and Patient Demographic Strip.
  * Formats doctor qualifications with paragraph word wrapping and full theme styling.
  */
-import { format } from 'date-fns';
+import { safeFormatDate } from '@/lib/dateUtils';
 import { formatPatientAge } from '@/lib/prescriptionFormatters';
 import {
   formatDegreesList,
@@ -169,7 +169,7 @@ export function PrintableRxHeader({
         <span><strong>Age/Sex:</strong> {formatPatientAge(patient.age, patient.age_months, patient.age_days, patient.age_unit)} / {patient.gender === 'male' ? 'M' : patient.gender === 'female' ? 'F' : patient.gender}</span>
         {encounter.vitals?.weight && <span><strong>Weight:</strong> {encounter.vitals.weight} kg</span>}
         {patient.address && <span><strong>Address:</strong> {patient.address}</span>}
-        <span><strong>Date:</strong> {format(new Date(encounter.visit_date + 'T00:00:00'), 'dd/MM/yyyy')}</span>
+        <span><strong>Date:</strong> {safeFormatDate(encounter.visit_date, 'dd/MM/yyyy', safeFormatDate(new Date().toISOString(), 'dd/MM/yyyy'))}</span>
         <span><strong>ID / Reg:</strong> {patient.patient_code}</span>
       </div>
     </>

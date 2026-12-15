@@ -6,7 +6,7 @@
  * and highlights abnormal values in red.
  */
 import { useMemo } from 'react';
-import { format } from 'date-fns';
+import { safeFormatDate } from '@/lib/dateUtils';
 import { AlertCircle, TrendingUp } from 'lucide-react';
 
 import type { InvestigationReport } from '@/types/schema';
@@ -117,7 +117,7 @@ export function MetricsTrendTable({ reports }: MetricsTrendTableProps) {
               {sortedReports.map((r) => (
                 <th key={r.id} className="min-w-[140px] px-4 py-3 font-medium text-slate-600">
                   <div className="font-bold text-slate-900 text-sm">
-                    {format(new Date(r.report_date + 'T00:00:00'), 'dd MMM yyyy')}
+                    {safeFormatDate(r.report_date, 'dd MMM yyyy', r.report_date)}
                   </div>
                   <div className="truncate text-xs text-slate-500 font-medium mt-0.5">
                     {r.test_name}

@@ -5,9 +5,9 @@
  * Supports custom clinic logo, visiting hours, theme accents,
  * degree title paragraph wrapping, customizable font sizes, and layout alignments.
  */
-import { format } from 'date-fns';
 import { Clock, Phone, ShieldCheck, User } from 'lucide-react';
 import type { Encounter, Patient, Tenant } from '@/types/schema';
+import { safeFormatDate } from '@/lib/dateUtils';
 import { formatPatientAge } from '@/lib/prescriptionFormatters';
 import {
   formatDegreesList,
@@ -41,9 +41,11 @@ export function PrescriplyPadHeader({
   const theme = getPadTheme(tenant?.pad_layout_style);
   const headerAlign = tenant?.header_alignment || 'split';
 
-  const visitDateFormatted = encounter?.visit_date
-    ? format(new Date(encounter.visit_date + 'T00:00:00'), 'dd/MM/yyyy')
-    : format(new Date(), 'dd/MM/yyyy');
+  const visitDateFormatted = safeFormatDate(
+    encounter?.visit_date,
+    'dd/MM/yyyy',
+    safeFormatDate(new Date().toISOString(), 'dd/MM/yyyy'),
+  );
 
   const degreeLines = formatDegreesList(degrees);
   const logoSizeClass = getLogoSizeClasses(tenant?.logo_size);
