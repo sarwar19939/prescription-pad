@@ -14,15 +14,19 @@ interface Auth {
   tenantId: string;
 }
 
+let cachedSupabaseClient: SupabaseClient | null = null;
+
 /**
- * Returns a Supabase client if both public env vars are configured, else null.
+ * Returns a singleton Supabase client if both public env vars are configured, else null.
  * Callers must treat null as "cloud not configured / offline mode".
  */
 export function getSupabaseClient(): SupabaseClient | null {
+  if (cachedSupabaseClient) return cachedSupabaseClient;
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
   if (!url || !anonKey) return null;
-  return createClient(url, anonKey, { auth: { persistSession: true } });
+  cachedSupabaseClient = createClient(url, anonKey, { auth: { persistSession: true } });
+  return cachedSupabaseClient;
 }
 
 /**

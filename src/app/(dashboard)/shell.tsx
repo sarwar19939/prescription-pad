@@ -7,7 +7,7 @@
  */
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   ClipboardPlus,
@@ -176,6 +176,7 @@ export function DashboardHeader() {
   const tenant = useLiveQuery(() => db.tenants.get(tenantId), [tenantId]);
   const session = getCachedSession();
   const router = useRouter();
+  const initializedRef = useRef(false);
 
   useEffect(() => {
     const currentSession = getCachedSession();
@@ -183,8 +184,11 @@ export function DashboardHeader() {
       router.replace('/login');
       return;
     }
-    void ensureMedexSeeded(tenantId);
-    void seedInitialData();
+    if (!initializedRef.current) {
+      initializedRef.current = true;
+      void ensureMedexSeeded(tenantId);
+      void seedInitialData();
+    }
   }, [tenantId, router]);
 
   const handleLogout = async () => {
