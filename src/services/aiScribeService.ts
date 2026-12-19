@@ -5,20 +5,11 @@
  * differential diagnoses, rational prescription package, and advice.
  * All chief complaints & history notes are standardized in professional Medical English.
  */
-import type { PrescriptionItem, Vitals } from '@/types/schema';
+import type { Vitals } from '@/types/schema';
 import { getActiveTenantAiConfig } from './auth';
+import type { ScribeExtractionResult } from './aiAudioScribeTypes';
 
-export interface ScribeExtractionResult {
-  chief_complaints: string[];
-  vitals_mentioned: Record<string, string>;
-  history_notes: string[];
-  examination_findings?: string;
-  advice: string[];
-  summary: string;
-  differential_diagnoses?: string[];
-  primary_diagnosis?: string;
-  suggested_medicines?: Array<Partial<PrescriptionItem>>;
-}
+export * from './aiAudioScribeTypes';
 
 function bnToEnDigits(str: string): string {
   const bnDigits = '০১২৩৪৫৬৭৮৯';
@@ -224,4 +215,75 @@ export async function processVoiceConsultation(
     advice: localComplaints.length > 0 ? ['পর্যাপ্ত বিশ্রাম নিন এবং প্রচুর নিরাপদ পানি ও তরল খাবার গ্রহণ করুন।'] : [],
     summary: localComplaints.length > 0 ? `Patient presents with ${localComplaints.join(', ')}.` : '',
   };
+}
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      const result = typeof reader.result === 'string' ? reader.result : '';
+      const comma = result.indexOf(',');
+      resolve(comma >= 0 ? result.slice(comma + 1) : result);
+    };
+    reader.onerror = () => reject(reader.error || new Error('Failed to read audio blob'));
+    reader.readAsDataURL(blob);
+  });
+}
+
+/**
+ * Processes a full recorded/uploaded consultation audio file via Gemini Multimodal Audio API.
+ * Falls back cleanly to offline text extraction when offline or if cloud audio fails.
+ */
+export async function processAudioConsultation(
+  audioBlob: Blob,
+  fallbackTranscript = '',
+  patientContext?: { age: number; gender: string; chronic_conditions?: string[]; allergies?: string[] },
+): Promise<ScribeExtractionResult> {
+  const isOffline = typeof navigator !== 'undefined' && !navigator.onLine;
+  if (isOffline) {
+    if (fallbackTranscript.trim()) {
+      return { ...(await processVoiceConsultation(fallbackTranscript, patientContext)), ai_provider: 'offline_rules' };
+    }
+    throw new Error('অফলাইন মোডে অডিও ফাইল বিশ্লেষণ করা যাচ্ছে না। অফলাইনে কথা বলার সময় টেক্সট ব্যাকআপ বা ম্যানুয়াল ইনপুট ব্যবহার করুন।');
+  }
+
+  // Vercel serverless payload safety limit (~3.2MB raw binary -> ~4.3MB base64)
+  if (audioBlob.size > 3.2 * 1024 * 1024) {
+    throw new Error('অডিও ফাইলটি ৩.২ মেগাবাইটের চেয়ে বড়। অনুগ্রহ করে ছোট অডিও বা ভয়েস-অপ্টিমাইজড রেকর্ডিং ব্যবহার করুন।');
+  }
+
+  const audioBase64 = await blobToBase64(audioBlob);
+  const audioMimeType = (audioBlob.type || 'audio/webm').split(';')[0];
+  const aiCfg = await getActiveTenantAiConfig();
+
+  const res = await fetch('/api/ai/clinical-copilot', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      action: 'ambient_scribe',
+      payload: {
+        audioBase64,
+        audioMimeType,
+        transcript: fallbackTranscript.trim() || undefined,
+        fallbackTranscript: fallbackTranscript.trim() || undefined,
+        patientContext,
+        geminiApiKey: aiCfg.ai_api_key,
+        nvidiaApiKey: aiCfg.nvidia_api_key,
+      },
+    }),
+  });
+
+  if (!res.ok) {
+    if (fallbackTranscript.trim()) {
+      return processVoiceConsultation(fallbackTranscript, patientContext);
+    }
+    throw new Error(`Audio extraction failed (${res.status}): ${await res.text()}`);
+  }
+
+  const result = (await res.json()) as ScribeExtractionResult;
+  if (fallbackTranscript.trim()) {
+    const localVitals = extractVitalsFromSpokenText(fallbackTranscript);
+    result.vitals_mentioned = { ...localVitals, ...(result.vitals_mentioned || {}) };
+  }
+  return result;
 }

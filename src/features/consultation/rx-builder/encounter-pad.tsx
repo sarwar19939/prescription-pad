@@ -18,6 +18,7 @@ import { PrescriplyClinicalSidebar } from './prescriply-clinical-sidebar';
 import { AdviceSection } from './advice-section';
 import { RxPad } from './rx-pad';
 import { PrescriplySignatureBlock } from './prescriply-signature-block';
+import { ScribeStatusBanner } from './scribe-status-banner';
 import { PrintableRx } from '@/components/prescription/PrintableRx';
 import { RxWatermark } from '@/components/prescription/RxWatermark';
 import { getDesktopColumnGridClass, getPadTheme } from '@/lib/prescriptionTheme';
@@ -178,6 +179,9 @@ export function EncounterPad({ patient }: { patient: Patient }) {
           </div>
         </div>
       </div>
+
+      {/* Background Audio Scribe Status Banner */}
+      <ScribeStatusBanner encounterId={encounter.id} />
 
       {/* Unified Digital Prescription Pad Sheet (A4 Style Canvas) */}
       <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-7 shadow-sm max-w-5xl mx-auto w-full space-y-4 sm:space-y-6 print:hidden">

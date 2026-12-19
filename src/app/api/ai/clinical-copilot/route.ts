@@ -9,6 +9,8 @@ import {
   MEDICAL_INVESTIGATION_SYSTEM_INSTRUCTION,
 } from './clinicalPrompts';
 
+export const maxDuration = 60;
+
 interface RequestBody {
   action: 'analyze_lab' | 'suggest_track' | 'full_prescription' | 'analyze_image' | 'ambient_scribe';
   payload: any;
@@ -91,7 +93,12 @@ export async function POST(req: Request) {
     } else if (action === 'analyze_image') {
       return NextResponse.json({ ...mockImageAnalysis(payload), ai_provider: 'offline_rules' });
     } else if (action === 'ambient_scribe') {
-      return NextResponse.json(mockAmbientScribe(payload));
+      return NextResponse.json(
+        mockAmbientScribe({
+          ...payload,
+          transcript: payload?.transcript || payload?.fallbackTranscript || '',
+        }),
+      );
     }
 
     return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
