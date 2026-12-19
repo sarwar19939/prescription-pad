@@ -69,38 +69,38 @@ export function VoiceScribeDialog({
   }, []);
 
   const handleDoneAndExtract = async () => {
-    const isOnline = typeof navigator === 'undefined' || navigator.onLine;
-    const durationLabel = elapsedSec > 0 ? formatAudioTimer(elapsedSec) : 'Audio File';
-    const finalBlob = recordingState !== 'idle' ? await stopRecorderAndGetBlob() : audioBlob;
-
-    if (isOnline && finalBlob && finalBlob.size > 0) {
-      startBackgroundAudioExtraction({
-        encounterId: encounter.id,
-        patientId: patient.id,
-        patientContext: {
-          age: patient.age,
-          gender: patient.gender,
-          chronic_conditions: patient.chronic_conditions,
-          allergies: patient.allergies,
-        },
-        audioBlob: finalBlob,
-        audioFilename: audioName,
-        durationLabel,
-        fallbackTranscript: transcript,
-      });
-      setOpen(false);
-      return;
-    }
-
-    // Offline fallback: process existing text transcript synchronously
-    const textToProcess = transcript.trim();
-    if (!textToProcess) {
-      alert('অডিও রেকর্ড করুন অথবা অফলাইন টেক্সট বক্সে লক্ষণ লিখুন।');
-      return;
-    }
-
-    setProcessingOffline(true);
     try {
+      const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+      const durationLabel = elapsedSec > 0 ? formatAudioTimer(elapsedSec) : 'Audio File';
+      const finalBlob = recordingState !== 'idle' ? await stopRecorderAndGetBlob() : audioBlob;
+
+      if (isOnline && finalBlob && finalBlob.size > 0) {
+        startBackgroundAudioExtraction({
+          encounterId: encounter.id,
+          patientId: patient.id,
+          patientContext: {
+            age: patient.age,
+            gender: patient.gender,
+            chronic_conditions: patient.chronic_conditions,
+            allergies: patient.allergies,
+          },
+          audioBlob: finalBlob,
+          audioFilename: audioName,
+          durationLabel,
+          fallbackTranscript: transcript,
+        });
+        setOpen(false);
+        return;
+      }
+
+      // Offline fallback: process existing text transcript synchronously
+      const textToProcess = transcript.trim();
+      if (!textToProcess) {
+        alert('অডিও রেকর্ড করুন অথবা অফলাইন টেক্সট বক্সে লক্ষণ লিখুন।');
+        return;
+      }
+
+      setProcessingOffline(true);
       const data = await processVoiceConsultation(textToProcess, {
         age: patient.age,
         gender: patient.gender,
@@ -207,16 +207,21 @@ export function VoiceScribeDialog({
             </div>
 
             {audioUrl && recordingState === 'idle' && (
-              <div className="w-full pt-2 border-t border-slate-200 flex items-center justify-between gap-2">
-                <audio controls src={audioUrl} className="h-8 flex-1" />
-                <a
-                  href={audioUrl}
-                  download={audioName}
-                  className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 flex items-center gap-1 shrink-0"
-                  title="Download audio file"
-                >
-                  <Download className="h-3.5 w-3.5" /> Save
-                </a>
+              <div className="w-full pt-2 border-t border-slate-200 space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <audio controls src={audioUrl} className="h-8 flex-1" />
+                  <a
+                    href={audioUrl}
+                    download={audioName}
+                    className="h-8 px-2.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-100 text-[11px] font-bold text-slate-700 flex items-center gap-1 shrink-0"
+                    title="Download audio file"
+                  >
+                    <Download className="h-3.5 w-3.5" /> Save
+                  </a>
+                </div>
+                <p className="text-[11px] font-medium text-teal-800">
+                  অডিও প্রস্তুত — নিচের <b>Done &amp; Auto-Fill Full Prescription</b> বাটনে ক্লিক করুন, ডায়ালগ বন্ধ হয়ে ব্যাকগ্রাউন্ডে ৫–২০ সেকেন্ডে প্রেসক্রিপশন পূরণ হবে।
+                </p>
               </div>
             )}
           </div>

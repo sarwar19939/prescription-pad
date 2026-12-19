@@ -177,21 +177,34 @@ export async function applyScribeToEncounter(
     const rawBrand = cleanBrandName(med.brand_name) || med.brand_name || '';
     if (!rawBrand) continue;
 
-    // Match against local MedEx BD catalog if available
+    // Match against local MedEx BD catalog ONLY when form matches (prevents Tab. Ace 500mg -> Drop. Ace!)
+    const requestedForm = normalizeDosageForm(med.dosage_form);
+    const requestedStrNorm = (med.strength || '').replace(/\s+/g, '').toLowerCase();
     let matchedBrand = rawBrand;
     let matchedGeneric = med.generic_name || '';
-    let matchedForm = normalizeDosageForm(med.dosage_form);
+    let matchedForm = requestedForm;
     let matchedStrength = med.strength || '';
 
-    const catalogHits = await searchMedicinesRanked(rawBrand, 3);
-    if (catalogHits.length > 0) {
-      const top = catalogHits[0];
-      if (top.brand_name.toLowerCase() === rawBrand.toLowerCase()) {
-        matchedBrand = cleanBrandName(top.brand_name) || top.brand_name;
-        matchedGeneric = top.generic_name || matchedGeneric;
-        matchedForm = normalizeDosageForm(top.dosage_form);
-        matchedStrength = matchedStrength || top.strength;
-      }
+    const catalogHits = await searchMedicinesRanked(
+      `${rawBrand} ${med.strength || ''}`.trim(),
+      15,
+    );
+    const exactBrandHits = catalogHits.filter(
+      (h) => cleanBrandName(h.brand_name).toLowerCase() === rawBrand.toLowerCase(),
+    );
+    const formMatchedHits = exactBrandHits.filter(
+      (h) => normalizeDosageForm(h.dosage_form) === requestedForm,
+    );
+    const bestHit =
+      formMatchedHits.find(
+        (h) => requestedStrNorm && (h.strength || '').replace(/\s+/g, '').toLowerCase() === requestedStrNorm,
+      ) || formMatchedHits[0];
+
+    if (bestHit) {
+      matchedBrand = cleanBrandName(bestHit.brand_name) || bestHit.brand_name;
+      matchedGeneric = bestHit.generic_name || matchedGeneric;
+      matchedForm = normalizeDosageForm(bestHit.dosage_form);
+      matchedStrength = matchedStrength || bestHit.strength;
     }
 
     const dedupeKey = `${matchedBrand.toLowerCase()}|${matchedStrength.toLowerCase()}`;

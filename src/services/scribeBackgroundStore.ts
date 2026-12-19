@@ -76,6 +76,7 @@ export function startBackgroundAudioExtraction(params: {
         result,
         summary,
         undo,
+        retry: () => startBackgroundAudioExtraction(params),
       });
     } catch (err) {
       jobs.set(encounterId, {
@@ -85,6 +86,7 @@ export function startBackgroundAudioExtraction(params: {
         audioUrl,
         audioFilename,
         error: err instanceof Error ? err.message : String(err),
+        retry: () => startBackgroundAudioExtraction(params),
       });
     } finally {
       notify();

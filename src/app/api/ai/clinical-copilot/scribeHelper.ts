@@ -83,7 +83,7 @@ function parseJsonResponse(raw: string): ScribeExtractionResult {
 }
 
 export async function callGeminiAmbientScribe(
-  apiKey: string,
+  apiKeyOrKeys: string | string[],
   payload: {
     transcript?: string;
     audioBase64?: string;
@@ -119,49 +119,58 @@ Extract all Chief Complaints, Vitals, Chronic History, Allergies, Drug History, 
     });
   }
 
-  const candidates = Array.from(
-    new Set([
-      hasAudio ? 'gemini-2.5-flash' : geminiModel,
-      geminiModel,
-      'gemini-flash-latest',
-      'gemini-flash-lite-latest',
-    ]),
-  ).filter(Boolean);
+  // Skip deprecated 404 models (gemini-2.5-flash / gemini-2.5-flash-lite) and prioritize verified fast models
+  const deprecated = new Set(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
+  const rawModels = hasAudio
+    ? ['gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-flash-lite-latest', geminiModel]
+    : [geminiModel, 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.8-flash'];
+  const candidates = Array.from(new Set(rawModels)).filter((m) => Boolean(m) && !deprecated.has(m));
+
+  const apiKeys = Array.from(
+    new Set((Array.isArray(apiKeyOrKeys) ? apiKeyOrKeys : [apiKeyOrKeys]).map((k) => (k || '').trim()).filter(Boolean)),
+  );
 
   let lastError: Error | null = null;
-  for (const model of candidates) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), hasAudio ? 50000 : 12000);
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [{ role: 'user', parts }],
-          systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-        }),
-      });
-      if (!res.ok) {
-        if (res.status === 404 || res.status === 429) {
-          lastError = new Error(`Gemini model ${model} returned ${res.status}`);
+  for (const apiKey of apiKeys) {
+    for (let i = 0; i < candidates.length; i++) {
+      const model = candidates[i];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const controller = new AbortController();
+      const timeoutMs = hasAudio ? (i === 0 ? 20000 : i === 1 ? 24000 : 12000) : 12000;
+      const timer = setTimeout(() => controller.abort(), timeoutMs);
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts }],
+            systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+          }),
+        });
+        if (!res.ok) {
+          if ([404, 429, 500, 502, 503, 504].includes(res.status)) {
+            lastError = new Error(`Gemini model ${model} returned ${res.status}`);
+            continue;
+          }
+          const errText = await res.text();
+          lastError = new Error(`Gemini Scribe API error (${res.status}): ${errText}`);
+          if (res.status === 401 || res.status === 403 || res.status === 400) break;
           continue;
         }
-        throw new Error(`Gemini Scribe API error (${res.status}): ${await res.text()}`);
+        const json = await res.json();
+        const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) {
+          lastError = new Error(`Empty response from ${model}`);
+          continue;
+        }
+        return parseJsonResponse(text);
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error(String(err));
+      } finally {
+        clearTimeout(timer);
       }
-      const json = await res.json();
-      const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) {
-        lastError = new Error(`Empty response from ${model}`);
-        continue;
-      }
-      return parseJsonResponse(text);
-    } catch (err) {
-      lastError = err instanceof Error ? err : new Error(String(err));
-    } finally {
-      clearTimeout(timer);
     }
   }
 

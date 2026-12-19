@@ -51,4 +51,5 @@ export interface ScribeBackgroundJob {
   result?: ScribeExtractionResult;
   error?: string;
   undo?: () => Promise<void>;
+  retry?: () => void;
 }

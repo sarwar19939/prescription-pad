@@ -25,10 +25,11 @@ export async function POST(req: Request) {
     const body = (await req.json()) as RequestBody;
     const { action, payload } = body;
 
-    const geminiApiKey =
-      payload?.geminiApiKey ||
-      (!payload?.apiKey?.startsWith('nvapi-') ? payload?.apiKey : null) ||
-      process.env.GEMINI_API_KEY;
+    const payloadGeminiKey =
+      (payload?.geminiApiKey || (!payload?.apiKey?.startsWith('nvapi-') ? payload?.apiKey : '') || '').trim();
+    const geminiApiKeys = Array.from(new Set([payloadGeminiKey, (process.env.GEMINI_API_KEY || '').trim()].filter(Boolean)));
+    const geminiApiKey = geminiApiKeys[0];
+    let geminiErrorMsg = '';
 
     const nvidiaApiKey =
       payload?.nvidiaApiKey ||
@@ -51,11 +52,12 @@ export async function POST(req: Request) {
           const result = await callGeminiImageAnalysis(geminiApiKey, payload, GEMINI_MODEL);
           return NextResponse.json({ ...result, ai_provider: 'gemini' });
         } else if (action === 'ambient_scribe') {
-          const result = await callGeminiAmbientScribe(geminiApiKey, payload, GEMINI_MODEL);
+          const result = await callGeminiAmbientScribe(geminiApiKeys, payload, GEMINI_MODEL);
           return NextResponse.json({ ...result, ai_provider: 'gemini' });
         }
       } catch (geminiError) {
-        console.warn('Gemini error, failing over to NVIDIA NIM:', geminiError instanceof Error ? geminiError.message : geminiError);
+        geminiErrorMsg = geminiError instanceof Error ? geminiError.message : String(geminiError);
+        console.warn('Gemini error, failing over:', geminiErrorMsg);
       }
     }
 
@@ -93,12 +95,11 @@ export async function POST(req: Request) {
     } else if (action === 'analyze_image') {
       return NextResponse.json({ ...mockImageAnalysis(payload), ai_provider: 'offline_rules' });
     } else if (action === 'ambient_scribe') {
-      return NextResponse.json(
-        mockAmbientScribe({
-          ...payload,
-          transcript: payload?.transcript || payload?.fallbackTranscript || '',
-        }),
-      );
+      const fbText = (payload?.transcript || payload?.fallbackTranscript || '').trim();
+      if (payload?.audioBase64 && !fbText) {
+        return NextResponse.json({ error: geminiErrorMsg || 'Audio extraction failed' }, { status: 502 });
+      }
+      return NextResponse.json({ ...mockAmbientScribe({ ...payload, transcript: fbText }), ai_provider: 'offline_rules' });
     }
 
     return NextResponse.json({ error: 'Unsupported action' }, { status: 400 });
