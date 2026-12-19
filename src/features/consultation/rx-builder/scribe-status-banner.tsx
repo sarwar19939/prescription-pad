@@ -163,6 +163,11 @@ export function ScribeStatusBanner({ encounterId }: { encounterId: string }) {
         <CheckCircle2 className="h-4 w-4 text-emerald-600 shrink-0" />
         <span className="font-bold">Audio Auto-Filled:</span>
         <span className="font-semibold text-emerald-800">{chips.join(' · ')}</span>
+        {job.result?.ai_model && (
+          <span className="rounded bg-emerald-100 border border-emerald-300/70 px-1.5 py-0.5 font-mono text-[10px] font-bold text-emerald-900">
+            {job.result.ai_model}
+          </span>
+        )}
       </div>
 
       <div className="flex items-center gap-2">

@@ -24,7 +24,8 @@ Listen carefully to the full consultation audio (doctor-patient conversation OR 
 14. summary: 1-2 sentence clinical summary in English.
 15. transcript: Brief clean English/Bengali summary transcript of what was spoken.
 
-ONLY extract clinical facts genuinely present in the audio/text. Do NOT hallucinate vitals, lab numbers, or chronic illnesses that were not spoken.
+IMPORTANT: Fasting/Random blood sugar (খালি পেটে / খাওয়ার পরে সুগার) in mmol/L or mg/dL MUST go into investigations_mentioned (NEVER into vitals_mentioned.weight!).
+ONLY extract clinical facts genuinely present in the audio/text. Do NOT hallucinate vitals, lab numbers, or chronic illnesses that were not spoken. If examination_findings were not stated, return "".
 
 Return STRICT JSON matching this exact shape:
 {
@@ -119,11 +120,12 @@ Extract all Chief Complaints, Vitals, Chronic History, Allergies, Drug History, 
     });
   }
 
-  // Skip deprecated 404 models (gemini-2.5-flash / gemini-2.5-flash-lite) and prioritize verified fast models
+  // Prioritize newest verified Gemini Helium model for superior Bengali+English audio accuracy,
+  // with fast fallbacks within Vercel's 60s serverless execution budget.
   const deprecated = new Set(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
   const rawModels = hasAudio
-    ? ['gemini-3.1-flash-lite', 'gemini-3.8-flash', 'gemini-flash-lite-latest', geminiModel]
-    : [geminiModel, 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.8-flash'];
+    ? ['gemini-helium', 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest', geminiModel]
+    : ['gemini-helium', geminiModel, 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest'];
   const candidates = Array.from(new Set(rawModels)).filter((m) => Boolean(m) && !deprecated.has(m));
 
   const apiKeys = Array.from(
@@ -136,7 +138,7 @@ Extract all Chief Complaints, Vitals, Chronic History, Allergies, Drug History, 
       const model = candidates[i];
       const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
       const controller = new AbortController();
-      const timeoutMs = hasAudio ? (i === 0 ? 20000 : i === 1 ? 24000 : 12000) : 12000;
+      const timeoutMs = hasAudio ? (i === 0 ? 32000 : i === 1 ? 15000 : 10000) : 12000;
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const res = await fetch(url, {
@@ -165,7 +167,8 @@ Extract all Chief Complaints, Vitals, Chronic History, Allergies, Drug History, 
           lastError = new Error(`Empty response from ${model}`);
           continue;
         }
-        return parseJsonResponse(text);
+        const parsed = parseJsonResponse(text);
+        return { ...parsed, ai_model: model };
       } catch (err) {
         lastError = err instanceof Error ? err : new Error(String(err));
       } finally {

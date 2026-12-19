@@ -28,6 +28,7 @@ export interface ScribeExtractionResult {
   summary: string;
   transcript?: string;
   ai_provider?: string;
+  ai_model?: string;
 }
 
 export interface ScribeApplySummary {
