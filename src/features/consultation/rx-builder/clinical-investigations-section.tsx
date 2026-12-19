@@ -24,6 +24,7 @@ export function ClinicalInvestigationsSection({
 }) {
   const [addReportOpen, setAddReportOpen] = useState(false);
   const [customTest, setCustomTest] = useState('');
+  const [showPresets, setShowPresets] = useState(false);
   const [showMoreIx, setShowMoreIx] = useState(false);
 
   const addInvestigation = async (testName: string) => {
@@ -72,23 +73,32 @@ export function ClinicalInvestigationsSection({
   ];
 
   return (
-    <div className="space-y-2 pt-1 border-t border-slate-200">
-      <div className="flex items-center justify-between">
+    <div className="space-y-2 pt-2 border-t border-slate-200/80">
+      <div className="flex items-center justify-between gap-1">
         <span className="font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5 text-xs">
           <FlaskConical className="h-3.5 w-3.5 text-teal-600" />
-          Investigations (Ix / ল্যাব টেস্ট)
+          Ix
         </span>
-        <button
-          type="button"
-          onClick={() => setAddReportOpen(true)}
-          className="flex items-center gap-1 text-[10px] font-bold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded px-2 py-0.5 transition-colors shadow-2xs"
-        >
-          <Upload className="h-3 w-3" /> + রিপোর্ট আপলোড (AI OCR)
-        </button>
+        <div className="flex items-center gap-1">
+          <button
+            type="button"
+            onClick={() => setAddReportOpen(true)}
+            className="flex items-center gap-1 text-[10px] font-bold text-teal-800 bg-teal-50 border border-teal-200 hover:bg-teal-100 rounded px-2 py-0.5 transition-colors shadow-2xs"
+          >
+            <Upload className="h-3 w-3" /> + Upload OCR
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPresets(!showPresets)}
+            className="text-[10px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 px-2 py-0.5 rounded border border-teal-200 flex items-center gap-0.5 transition-colors"
+          >
+            {showPresets ? <>Hide <ChevronUp className="h-3 w-3" /></> : <>+ Presets <ChevronDown className="h-3 w-3" /></>}
+          </button>
+        </div>
       </div>
 
       {/* Advised Tests List for Today's Visit */}
-      {reports.length > 0 ? (
+      {reports.length > 0 && (
         <div className="flex flex-wrap gap-1">
           {reports.map((r) => (
             <span
@@ -105,47 +115,45 @@ export function ClinicalInvestigationsSection({
                 type="button"
                 onClick={() => void removeInvestigation(r.id)}
                 className="text-slate-400 hover:text-rose-600 ml-0.5"
-                title="রিমুভ করুন"
+                title="Remove"
               >
                 <Trash2 className="h-3 w-3" />
               </button>
             </span>
           ))}
         </div>
-      ) : (
-        <p className="text-[11px] text-slate-400 italic">
-          কোনো ল্যাব পরীক্ষা সিলেক্ট করা নেই। নিচের টেস্ট বাটনে ক্লিক করুন:
-        </p>
       )}
 
-      {/* 1-Click Investigation Presets */}
-      <div className="flex flex-wrap gap-1">
-        {(showMoreIx ? COMMON_INVESTIGATION_PRESETS : TOP_IX_PRESETS).map((test) => {
-          const has = reports.some((r) => r.test_name.toLowerCase() === test.toLowerCase());
-          return (
-            <button
-              key={test}
-              type="button"
-              onClick={() => void addInvestigation(test)}
-              className={`rounded px-1.5 py-0.5 text-[10px] font-semibold border transition-all ${
-                has
-                  ? 'bg-teal-700 text-white border-teal-700 font-bold'
-                  : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400 hover:bg-teal-50'
-              }`}
-            >
-              {has ? '✓ ' : '+ '}
-              {test}
-            </button>
-          );
-        })}
-        <button
-          type="button"
-          onClick={() => setShowMoreIx(!showMoreIx)}
-          className="text-[10px] font-bold text-teal-700 hover:text-teal-900 bg-teal-50 px-2 py-0.5 rounded border border-teal-200 flex items-center gap-0.5"
-        >
-          {showMoreIx ? <ChevronUp className="h-3 w-3" /> : <>+ আরও টেস্ট <ChevronDown className="h-3 w-3" /></>}
-        </button>
-      </div>
+      {/* Collapsible 1-Click Investigation Presets */}
+      {showPresets && (
+        <div className="rounded-xl border border-teal-200 bg-slate-50/80 p-2.5 flex flex-wrap gap-1 animate-in fade-in duration-150">
+          {(showMoreIx ? COMMON_INVESTIGATION_PRESETS : TOP_IX_PRESETS).map((test) => {
+            const has = reports.some((r) => r.test_name.toLowerCase() === test.toLowerCase());
+            return (
+              <button
+                key={test}
+                type="button"
+                onClick={() => void addInvestigation(test)}
+                className={`rounded px-1.5 py-0.5 text-[10px] font-semibold border transition-all ${
+                  has
+                    ? 'bg-teal-700 text-white border-teal-700 font-bold'
+                    : 'bg-white text-slate-700 border-slate-200 hover:border-teal-400 hover:bg-teal-50'
+                }`}
+              >
+                {has ? '✓ ' : '+ '}
+                {test}
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            onClick={() => setShowMoreIx(!showMoreIx)}
+            className="text-[10px] font-bold text-teal-700 hover:text-teal-900 bg-white px-2 py-0.5 rounded border border-teal-200 flex items-center gap-0.5"
+          >
+            {showMoreIx ? <ChevronUp className="h-3 w-3" /> : <>+ More <ChevronDown className="h-3 w-3" /></>}
+          </button>
+        </div>
+      )}
 
       {/* Custom Test Free-text Add */}
       <div className="flex items-center gap-1.5">
@@ -159,7 +167,7 @@ export function ClinicalInvestigationsSection({
               void addInvestigation(customTest);
             }
           }}
-          placeholder="অন্য কোনো পরীক্ষা লিখুন + Enter..."
+          placeholder="Add test (e.g. CBC, RBS) + Enter..."
           className="h-8 flex-1 rounded-lg border border-slate-300 px-2.5 text-xs text-slate-800 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-500/30"
         />
         <button

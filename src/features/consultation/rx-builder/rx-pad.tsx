@@ -14,7 +14,7 @@ import { generateUUID } from '@/lib/uuid';
 import { calculateSmartDose } from '@/services/dosingEngine';
 import { getDrugGuideline } from '@/services/drugGuidelinesService';
 import { detectMedicineCategory, getCategoryDosageProfile } from '@/services/medicineRouteService';
-import { normalizeDosageForm, toBengaliNumerals } from '@/lib/prescriptionFormatters';
+import { normalizeDosageForm } from '@/lib/prescriptionFormatters';
 import { MedicineSearch } from './medicine-search';
 import { ProtocolTemplatesDialog } from './protocol-templates-dialog';
 import { SaveAsTemplateDialog } from './save-as-template-dialog';
@@ -139,10 +139,10 @@ export function RxPad({ patient, encounterId }: { patient: Patient; encounterId:
               setCustomMedOpen(true);
             }}
             className="h-8 gap-1 rounded-lg border-teal-300 bg-teal-50/70 text-teal-900 hover:bg-teal-100 font-bold text-xs shadow-2xs transition-colors"
-            title="লিস্টের বাইরের যেকোনো নতুন ওষুধ বা প্রিপারেশন যোগ করুন"
+            title="Add unlisted custom medicine"
           >
             <Plus className="h-3.5 w-3.5 text-teal-700" />
-            <span>+ নতুন ওষুধ / প্রিপারেশন</span>
+            <span>Custom Medicine</span>
           </Button>
 
           {encounter && (
@@ -184,21 +184,17 @@ export function RxPad({ patient, encounterId }: { patient: Patient; encounterId:
         ))}
       </AnimatedList>
 
-      {/* 2. Active Next Medicine Search Row (Always placed below already prescribed medicines) */}
+      {/* 2. Active Next Medicine Search Row */}
       <div className="rounded-2xl border-2 border-teal-300/80 bg-teal-50/25 p-3.5 shadow-2xs transition-all focus-within:border-teal-500 focus-within:ring-2 focus-within:ring-teal-500/20">
         <div className="mb-2 flex items-center justify-between text-xs">
           <div className="flex items-center gap-2 font-bold text-teal-950">
             <span className="flex h-6 w-6 items-center justify-center rounded-lg bg-teal-700 text-xs font-bold text-white font-mono shadow-xs">
-              {toBengaliNumerals((items?.length || 0) + 1)}
+              {(items?.length || 0) + 1}
             </span>
-            <span>
-              {(items?.length || 0) === 0
-                ? 'প্রথম ওষুধ নির্বাচন বা সার্চ করুন:'
-                : `${toBengaliNumerals((items?.length || 0) + 1)} নম্বর ওষুধ নির্বাচন বা সার্চ করুন:`}
-            </span>
+            <span>Add Medicine</span>
           </div>
           <span className="text-[11px] font-medium text-slate-400">
-            ব্র্যান্ড বা জেনেরিক নাম লিখে Enter চাপুন
+            Search brand or generic + Enter
           </span>
         </div>
         <MedicineSearch
@@ -216,7 +212,7 @@ export function RxPad({ patient, encounterId }: { patient: Patient; encounterId:
             setCustomMedInitial(query);
             setCustomMedOpen(true);
           }}
-          placeholder="ওষুধের ব্র্যান্ড (যেমন: Napa, Seclo, Maxpro...) বা জেনেরিক (যেমন: Paracetamol) লিখুন..."
+          placeholder="Search medicine (Napa, Seclo, Flacort...)"
         />
       </div>
 

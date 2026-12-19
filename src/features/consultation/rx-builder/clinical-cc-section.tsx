@@ -151,7 +151,7 @@ export function ClinicalCcSection({
       <div className="flex items-center justify-between flex-wrap gap-1">
         <span className="font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5 text-xs">
           <HeartPulse className="h-3.5 w-3.5 text-teal-600" />
-          C/C (উপসর্গ ও রোগের সময়কাল)
+          C/C
         </span>
         <div className="flex items-center gap-1.5">
           <VoiceScribeDialog encounter={encounter} patient={patient} />
@@ -160,7 +160,7 @@ export function ClinicalCcSection({
             onClick={() => setShowAllCc(!showAllCc)}
             className="text-[10px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 px-2 py-0.5 rounded border border-teal-200 flex items-center gap-0.5 transition-colors"
           >
-            {showAllCc ? <>সংক্ষেপ <ChevronUp className="h-3 w-3" /></> : <>+ অপশন <ChevronDown className="h-3 w-3" /></>}
+            {showAllCc ? <>Hide <ChevronUp className="h-3 w-3" /></> : <>+ Presets <ChevronDown className="h-3 w-3" /></>}
           </button>
         </div>
       </div>
@@ -289,7 +289,7 @@ export function ClinicalCcSection({
           onSelect={handleSelectSuggestion}
           onSubmitFreeText={handleAddCustom}
           searchFn={searchComplaintSuggestions}
-          placeholder={complaints.length === 0 ? 'উপসর্গ লিখুন বা খুঁজুন (যেমন: Amenorrhea, Fever)...' : '+ আরও উপসর্গ খুঁজুন/লিখুন…'}
+          placeholder={complaints.length === 0 ? 'Add C/C (e.g. Fever, Cough) + Enter...' : '+ Add more...'}
         />
       </div>
     </div>

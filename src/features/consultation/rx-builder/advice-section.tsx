@@ -87,14 +87,14 @@ export function AdviceSection({ encounter }: { encounter: Encounter }) {
       <div>
         <div className="flex items-center justify-between mb-2">
           <span className="block text-xs font-bold uppercase tracking-wider text-slate-700">
-            রোগীর পরামর্শ ও জীবনযাত্রা নির্দেশিকা (Clinical Advice)
+            Advice
           </span>
           <button
             type="button"
             onClick={() => setShowAdvicePresets(!showAdvicePresets)}
             className="text-[11px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 px-2 py-0.5 rounded border border-teal-200 flex items-center gap-1 transition-colors"
           >
-            {showAdvicePresets ? <>সংক্ষেপ করুন <ChevronUp className="h-3 w-3" /></> : <>+ পরামর্শ প্রিসেট <ChevronDown className="h-3 w-3" /></>}
+            {showAdvicePresets ? <>Hide <ChevronUp className="h-3 w-3" /></> : <>+ Presets <ChevronDown className="h-3 w-3" /></>}
           </button>
         </div>
 
@@ -122,7 +122,7 @@ export function AdviceSection({ encounter }: { encounter: Encounter }) {
           <div className="mb-3 rounded-xl border border-indigo-200 bg-indigo-50/60 p-2.5 space-y-1.5 text-xs animate-in fade-in duration-150">
             <div className="flex items-center justify-between">
               <span className="font-bold text-indigo-950 flex items-center gap-1.5">
-                <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> রোগ অনুযায়ী AI নির্বাচিত পরামর্শ:
+                <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> Suggested Advice
               </span>
               <button
                 type="button"
@@ -132,7 +132,7 @@ export function AdviceSection({ encounter }: { encounter: Encounter }) {
                 }}
                 className="px-2.5 py-0.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[10px] shadow-2xs transition-all"
               >
-                + সব যুক্ত করুন
+                + Add All
               </button>
             </div>
             <div className="flex flex-wrap gap-1.5">
@@ -184,7 +184,7 @@ export function AdviceSection({ encounter }: { encounter: Encounter }) {
         <div className="flex items-center gap-2 rounded-xl border border-slate-300 bg-white p-1 focus-within:border-teal-600 focus-within:ring-2 focus-within:ring-teal-500/30 transition-all">
           <input
             type="text"
-            placeholder="পরামর্শ লিখুন (যেমন: কুসুম গরম পানি পান করুন, অতিরিক্ত লবণ নিষেধ) ও Enter চাপুন..."
+            placeholder="Add advice + Enter..."
             className="h-9 flex-1 border-0 bg-transparent px-2.5 text-xs font-medium text-slate-900 outline-none placeholder:text-slate-400"
             value={customDraft}
             onChange={(e) => setCustomDraft(e.target.value)}
@@ -201,17 +201,17 @@ export function AdviceSection({ encounter }: { encounter: Encounter }) {
             disabled={!customDraft.trim()}
             className="h-8 px-3 rounded-lg text-xs font-bold bg-teal-700 hover:bg-teal-800 disabled:opacity-40 text-white flex items-center gap-1 transition-all shrink-0"
           >
-            <Plus className="h-3.5 w-3.5" /> যুক্ত করুন
+            <Plus className="h-3.5 w-3.5" /> Add
           </button>
         </div>
       </div>
 
-      {/* 2. Follow-up / পরবর্তী সাক্ষাৎ Section */}
+      {/* 2. Follow-up Section */}
       <div className="pt-2 border-t border-slate-200/80">
         <div className="flex items-center justify-between mb-1.5">
           <label className="text-xs font-bold uppercase tracking-wider text-slate-700 flex items-center gap-1.5">
             <Clock className="h-3.5 w-3.5 text-teal-600" />
-            পরবর্তী সাক্ষাৎ (দিন, সপ্তাহ বা মাস অনুযায়ী নির্বাচন করুন)
+            Follow-up
           </label>
           {(encounter.follow_up_text || encounter.follow_up_date) && (
             <button
@@ -219,7 +219,7 @@ export function AdviceSection({ encounter }: { encounter: Encounter }) {
               onClick={handleClearFollowUp}
               className="text-[11px] font-semibold text-rose-600 hover:text-rose-700 flex items-center gap-1"
             >
-              <RotateCcw className="h-3 w-3" /> ক্লিয়ার করুন
+              <RotateCcw className="h-3 w-3" /> Clear
             </button>
           )}
         </div>
@@ -253,7 +253,7 @@ export function AdviceSection({ encounter }: { encounter: Encounter }) {
           <div className="flex-1 min-w-[200px]">
             <input
               type="text"
-              placeholder="পরবর্তী সাক্ষাতের বিবরণ (যেমন: ৭ দিন পর, ১ মাস পর, রিপোর্টসহ)..."
+              placeholder="e.g. ৭ দিন পর, ১ মাস পর..."
               className="h-10 w-full rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/30 transition-all placeholder:text-slate-400"
               value={encounter.follow_up_text ?? ''}
               onChange={(e) => write({ follow_up_text: e.target.value ? e.target.value : null }, true)}
@@ -261,7 +261,7 @@ export function AdviceSection({ encounter }: { encounter: Encounter }) {
           </div>
 
           <div className="flex items-center gap-1.5 shrink-0">
-            <span className="text-xs text-slate-500 font-medium">তারিখ:</span>
+            <span className="text-xs text-slate-500 font-medium">Date:</span>
             <input
               type="date"
               className="h-10 rounded-xl border border-slate-300 px-3 text-xs font-semibold text-slate-900 outline-none focus:border-teal-600 focus:ring-2 focus:ring-teal-500/30 transition-all"

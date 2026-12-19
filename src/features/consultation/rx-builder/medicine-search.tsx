@@ -94,11 +94,11 @@ export function MedicineSearch({
             >
               <div className="flex items-center gap-2 text-xs">
                 <Sparkles className="h-4 w-4 text-teal-700 shrink-0" />
-                <span>+ লিস্টের বাইরে নতুন ওষুধ হিসেবে যোগ করুন: </span>
-                <span className="font-mono underline text-teal-900">"{trimmed}"</span>
+                <span>+ Add custom medicine: </span>
+                <span className="font-mono underline text-teal-900">&ldquo;{trimmed}&rdquo;</span>
               </div>
               <span className="text-[10px] bg-white px-2 py-0.5 rounded border border-teal-300 font-semibold text-teal-800">
-                নতুন প্রিপারেশন
+                Custom
               </span>
             </button>
           </li>

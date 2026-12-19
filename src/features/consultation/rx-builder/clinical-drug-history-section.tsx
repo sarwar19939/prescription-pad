@@ -118,14 +118,14 @@ export function ClinicalDrugHistorySection({
       <div className="flex items-center justify-between">
         <span className="font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5 text-xs">
           <Pill className="h-3.5 w-3.5 text-teal-600" />
-          Drug History (চলমান / পূর্বের ওষুধ)
+          Drug History
         </span>
         <button
           type="button"
           onClick={() => setShowPresets(!showPresets)}
-          className="text-[11px] font-bold text-teal-700 hover:text-teal-900 flex items-center gap-0.5 bg-teal-50 px-2 py-0.5 rounded border border-teal-200/80 transition-colors"
+          className="text-[10px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 flex items-center gap-0.5 px-2 py-0.5 rounded border border-teal-200 transition-colors"
         >
-          {showPresets ? <>সংক্ষেপ করুন <ChevronUp className="h-3 w-3" /></> : <>+ অপশন <ChevronDown className="h-3 w-3" /></>}
+          {showPresets ? <>Hide <ChevronUp className="h-3 w-3" /></> : <>+ Presets <ChevronDown className="h-3 w-3" /></>}
         </button>
       </div>
 
@@ -136,7 +136,7 @@ export function ClinicalDrugHistorySection({
           <input
             type="text"
             className="w-full text-xs font-medium text-slate-900 outline-none placeholder:text-slate-400"
-            placeholder="ওষুধ বা জেনেরিকের নাম লিখুন (যেমন: Seclo, Metformin, Amlodipine)..."
+            placeholder="Search or add drug history..."
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -214,35 +214,34 @@ export function ClinicalDrugHistorySection({
         )}
       </div>
 
-      {/* Selected Drug History Chips (Just the clean name) */}
-      <div className="flex flex-wrap gap-1 min-h-[22px]">
-        {drugHistory.map((item) => (
-          <span
-            key={item}
-            className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-950 px-2 py-0.5 text-[11px] font-semibold shadow-2xs"
-          >
-            <Pill className="h-3 w-3 text-emerald-600 shrink-0" />
-            <span>{item}</span>
-            <button
-              type="button"
-              onClick={() => removeDrug(item)}
-              className="ml-0.5 rounded hover:bg-emerald-200/60 p-0.5 text-emerald-800 transition-colors"
-              title="মুছে ফেলুন"
+      {/* Selected Drug History Chips */}
+      {drugHistory.length > 0 && (
+        <div className="flex flex-wrap gap-1 pt-0.5">
+          {drugHistory.map((item) => (
+            <span
+              key={item}
+              className="inline-flex items-center gap-1.5 rounded-lg bg-emerald-50 border border-emerald-300 text-emerald-950 px-2 py-0.5 text-[11px] font-semibold shadow-2xs"
             >
-              <X className="h-3 w-3" />
-            </button>
-          </span>
-        ))}
-        {drugHistory.length === 0 && (
-          <span className="text-[11px] text-slate-400 italic">কোনো ড্রাগ হিস্ট্রি যোগ করা হয়নি</span>
-        )}
-      </div>
+              <Pill className="h-3 w-3 text-emerald-600 shrink-0" />
+              <span>{item}</span>
+              <button
+                type="button"
+                onClick={() => removeDrug(item)}
+                className="ml-0.5 rounded hover:bg-emerald-200/60 p-0.5 text-emerald-800 transition-colors"
+                title="Remove"
+              >
+                <X className="h-3 w-3" />
+              </button>
+            </span>
+          ))}
+        </div>
+      )}
 
       {/* Collapsible Presets Drawer (Hidden by default) */}
       {showPresets && (
         <div className="rounded-xl border border-teal-200 bg-slate-50/80 p-2.5 space-y-1.5 text-xs animate-in fade-in duration-150">
           <span className="text-[10px] font-bold uppercase text-slate-500">
-            সাধারণ চলমান ওষুধ (ক্লিক করে যোগ করুন):
+            Common Drugs:
           </span>
           <div className="flex flex-wrap gap-1">
             {COMMON_DRUG_PRESETS.map((p) => {

@@ -22,7 +22,6 @@ import {
   formatSubcontinentSchedule,
   normalizeDosageForm,
   sanitizeSpecialInstructions,
-  toBengaliNumerals,
 } from '@/lib/prescriptionFormatters';
 import { detectMedicineCategory, getCategoryDosageProfile } from '@/services/medicineRouteService';
 import { checkMedicineWithCatalog, type SafetyWarning } from './safety';
@@ -35,11 +34,11 @@ import { Button } from '@/components/ui/button';
 import { SmoothInput } from '@/components/ui/smooth-input';
 
 const STANDARD_MEAL_OPTIONS: Array<{ value: MealTiming; label: string }> = [
-  { value: 'After Meal', label: 'খাবারের পরে (ভরা পেটে)' },
-  { value: 'Before Meal', label: 'খাবারের পূর্বে (খালি পেটে)' },
-  { value: 'With Meal', label: 'খাবারের সাথে' },
-  { value: 'Anytime', label: 'যেকোনো সময়' },
-  { value: 'প্রযোজ্য নয়', label: 'প্রযোজ্য নয় (বাহ্যিক / রুট)' },
+  { value: 'After Meal', label: 'After Meal (খাবারের পরে)' },
+  { value: 'Before Meal', label: 'Before Meal (খাবারের পূর্বে)' },
+  { value: 'With Meal', label: 'With Meal (খাবারের সাথে)' },
+  { value: 'Anytime', label: 'Anytime' },
+  { value: 'প্রযোজ্য নয়', label: 'N/A' },
 ];
 
 export function RxRow({
@@ -199,15 +198,15 @@ export function RxRow({
     cleanForm === 'Susp' ||
     cleanForm === 'Drop';
 
-  const { dosageDetails } = formatSubcontinentRxLine(item);
+  const { dosageDetails, taperingLines } = formatSubcontinentRxLine(item);
 
   return (
     <div className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-2xs transition-all hover:border-slate-300 space-y-2.5">
-      {/* 1. Trade Name, Form Badge & Strength (ট্রেড নেম, প্রিপারেশন টাইপ ও স্ট্রেন্থ) */}
+      {/* 1. Trade Name, Form Badge & Strength */}
       <div className="flex items-center justify-between gap-3">
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-mono text-sm font-bold text-slate-400">
-            {toBengaliNumerals(index + 1)}.
+            {index + 1}.
           </span>
           <span className="text-base font-bold text-slate-900 tracking-tight">
             {displayTitle}
@@ -230,27 +229,27 @@ export function RxRow({
               write(updates);
             }}
             className={`text-[10px] font-bold px-2 py-0.5 rounded-full border cursor-pointer outline-none transition-all ${categoryBadgeColor}`}
-            title="ঔষধের প্রিপারেশন পরিবর্তন করতে ক্লিক করুন (যেমন: Cream, Oint, Syr, Tab)"
+            title="Change dosage form"
           >
-            <option value="Cream">ক্রিম (Cream)</option>
-            <option value="Oint">মলম (Ointment)</option>
-            <option value="Lotion">লোশন (Lotion)</option>
-            <option value="Gel">জেল (Gel)</option>
-            <option value="Tab">ট্যাবলেট (Tab)</option>
-            <option value="Cap">ক্যাপসুল (Cap)</option>
-            <option value="Syr">সিরাপ (Syr)</option>
-            <option value="Susp">সাসপেনশন (Susp)</option>
-            <option value="Supp">সাপোজিটরি (Supp)</option>
-            <option value="Pessary">পেসারি (Pessary)</option>
-            <option value="Inj">ইনজেকশন (Inj)</option>
-            <option value="Drop">ড্রপ (Drop)</option>
-            <option value="Inhaler">ইনহেলার (Inhaler)</option>
-            <option value="Spray">স্প্রে (Spray)</option>
+            <option value="Cream">Cream</option>
+            <option value="Oint">Oint</option>
+            <option value="Lotion">Lotion</option>
+            <option value="Gel">Gel</option>
+            <option value="Tab">Tab</option>
+            <option value="Cap">Cap</option>
+            <option value="Syr">Syr</option>
+            <option value="Susp">Susp</option>
+            <option value="Supp">Supp</option>
+            <option value="Pessary">Pessary</option>
+            <option value="Inj">Inj</option>
+            <option value="Drop">Drop</option>
+            <option value="Inhaler">Inhaler</option>
+            <option value="Spray">Spray</option>
           </select>
 
           {item.tapering_steps && item.tapering_steps.length > 0 && (
             <span className="text-[10px] font-bold text-amber-900 bg-amber-100 border border-amber-300 px-2 py-0.5 rounded-full">
-              {item.tapering_steps.length} ধাপের টেপারিং
+              Tapering ({item.tapering_steps.length})
             </span>
           )}
         </div>
@@ -270,7 +269,7 @@ export function RxRow({
       {profile.routeOptions && profile.routeOptions.length > 1 && (
         <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-slate-100">
           <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wide flex items-center gap-1">
-            <Syringe className="h-3 w-3 text-teal-600" /> রুট:
+            <Syringe className="h-3 w-3 text-teal-600" /> Route:
           </span>
           {profile.routeOptions.map((r) => {
             const isSelected = item.route === r || (!item.route && r === profile.defaultRoute);
@@ -301,7 +300,7 @@ export function RxRow({
           <span className="font-bold text-teal-800 bg-teal-50 border border-teal-200 px-2.5 py-1 rounded-md text-xs">
             {category === 'topical'
               ? (item.schedule || profile.defaultSchedule || 'দিনে ২ বার')
-              : (formatSubcontinentSchedule(item.schedule) || '১ + ০ + ১')}
+              : (formatSubcontinentSchedule(item.schedule) || '১+০+১')}
           </span>
 
           {/* Schedule / Frequency Input */}
@@ -351,7 +350,7 @@ export function RxRow({
             </select>
           ) : (
             <div className="flex items-center gap-1.5 h-8 px-2.5 rounded-lg bg-teal-50/70 border border-teal-200 text-xs font-semibold text-teal-900">
-              <span className="text-[10px] text-teal-600 uppercase">রুট:</span>
+              <span className="text-[10px] text-teal-600 uppercase">Route:</span>
               <span>{item.route || profile.defaultRoute || 'বাহ্যিক (ত্বকে)'}</span>
             </div>
           )}
@@ -369,7 +368,7 @@ export function RxRow({
           <div className="flex items-center gap-1 flex-1 min-w-[150px]">
             <input
               className="h-8 w-full rounded-lg border border-teal-200 bg-teal-50/30 px-2.5 text-xs text-slate-800 placeholder:text-slate-400 outline-none focus:border-teal-600 focus:bg-white"
-              placeholder={category === 'topical' ? 'শর্টহ্যান্ড (যেমন: "দিনে ২ বার ৭ দিন")' : 'শর্টহ্যান্ড (যেমন: "bd pc 7d" বা "1+0+1")'}
+              placeholder={category === 'topical' ? 'Shorthand (e.g. bd 7d)' : 'Shorthand (e.g. bd pc 7d, 1+0+1)'}
               value={cmd}
               onChange={(e) => setCmd(e.target.value)}
               onKeyDown={(e) => {
@@ -388,23 +387,28 @@ export function RxRow({
               onClick={() => setShowTapering(!showTapering)}
               className="text-[11px] font-medium text-slate-500 hover:text-teal-700 underline px-1"
             >
-              {showTapering ? 'ট্যাপারিং বন্ধ' : '+ ট্যাপারিং'}
+              {showTapering ? 'Hide Tapering' : '+ Tapering'}
             </button>
           </div>
         </div>
       )}
 
-      {/* 4. Live Rx Preview (প্রেসক্রিপশনে যেভাবে মুদ্রিত হবে) */}
-      {dosageDetails && (
-        <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 flex items-center justify-between gap-2">
-          <div className="truncate">
-            <span className="font-bold text-slate-900 mr-1">প্রিন্ট প্রিভিউ:</span>
-            <span className="text-teal-950 font-semibold">{displayTitle}</span>
-            <span className="text-slate-400 mx-1">—</span>
-            <span className="text-slate-800 font-medium">{dosageDetails}</span>
-          </div>
+      {/* 4. Live Rx Preview */}
+      {(taperingLines && taperingLines.length > 0 ? (
+        <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 space-y-0.5">
+          {taperingLines.map((line, lIdx) => (
+            <div key={lIdx} className="text-slate-800 font-semibold">{line}</div>
+          ))}
         </div>
-      )}
+      ) : (
+        dosageDetails && (
+          <div className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-1.5 text-[11px] font-medium text-slate-700 flex items-center justify-between gap-2">
+            <div className="truncate">
+              <span className="text-slate-800 font-semibold">{dosageDetails}</span>
+            </div>
+          </div>
+        )
+      ))}
 
       {/* Tapering panel if active */}
       {showTapering && (

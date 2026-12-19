@@ -99,23 +99,20 @@ export function EncounterPad({ patient }: { patient: Patient }) {
       <div className="flex flex-wrap items-center justify-between gap-3 print:hidden">
         <div className="flex items-center gap-2">
           <FileText className="h-5 w-5 text-teal-700" />
-          <h2 className="text-lg font-bold tracking-tight text-slate-900">ডিজিটাল প্রেসক্রিপশন প্যাড</h2>
-          <span className="rounded-full bg-teal-50 text-teal-800 border border-teal-200 px-2.5 py-0.5 text-xs font-semibold">
-            Prescriply Studio Layout
-          </span>
+          <h2 className="text-lg font-bold tracking-tight text-slate-900">Prescription Pad</h2>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           {finalized && (
             <span className="flex items-center gap-1.5 text-xs font-semibold text-teal-700 bg-teal-50 border border-teal-200 px-3 py-1 rounded-xl">
-              <CheckCircle2 className="h-4 w-4 text-teal-600" aria-hidden /> সংরক্ষিত
+              <CheckCircle2 className="h-4 w-4 text-teal-600" aria-hidden /> Saved
             </span>
           )}
 
           {/* Pre-printed Pad toggle: hide header for pre-printed pads */}
           <label
             className="flex items-center gap-1.5 text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-300 px-2.5 py-1.5 rounded-xl cursor-pointer hover:bg-slate-100 transition-colors"
-            title="টিক দিলে প্রেসক্রিপশন প্রিন্ট করার সময় চেম্বার/ডাক্তারের হেডার প্রিন্ট হবে না, শুধুমাত্র প্রেসক্রিপশন বডি প্রিন্ট হবে (আপনার ছাপা প্যাডের জন্য)"
+            title="Hide header on print for pre-printed chamber pads"
           >
             <input
               type="checkbox"
@@ -130,7 +127,7 @@ export function EncounterPad({ patient }: { patient: Patient }) {
                 });
               }}
             />
-            <span>ছাপা প্যাডে প্রিন্ট (হেডার ছাড়া)</span>
+            <span>Pre-printed Pad</span>
           </label>
 
           <Button
@@ -138,12 +135,12 @@ export function EncounterPad({ patient }: { patient: Patient }) {
             onClick={() => void finalize()}
             className="h-9 px-3 sm:px-4 rounded-xl font-semibold text-xs bg-teal-600 hover:bg-teal-700 text-white shadow-xs"
           >
-            <Save className="h-4 w-4 mr-1.5" /> সংরক্ষণ করুন
+            <Save className="h-4 w-4 mr-1.5" /> Save
           </Button>
           <div className="flex items-center gap-1.5">
             {/* Quick Font Size Switcher for Print & Preview */}
             <div className="hidden sm:flex items-center gap-1 bg-slate-100 rounded-xl px-2 py-1 border border-slate-200 text-xs">
-              <span className="text-[10px] font-bold text-slate-500">ফন্ট:</span>
+              <span className="text-[10px] font-bold text-slate-500">Font:</span>
               <select
                 value={tenant?.pad_font_size || 'standard'}
                 onChange={(e) => {
@@ -155,12 +152,12 @@ export function EncounterPad({ patient }: { patient: Patient }) {
                   }
                 }}
                 className="bg-transparent font-bold text-slate-800 text-[11px] outline-none cursor-pointer"
-                title="প্রেসক্রিপশনে লিখার ফন্ট সাইজ ছোট বা বড় করুন"
+                title="Adjust prescription print font size"
               >
-                <option value="compact">ছোট (১০px)</option>
-                <option value="standard">সাধারণ (১২px)</option>
-                <option value="large">বড় (১৩.৫px)</option>
-                <option value="xl">অতিরিক্ত বড় (১৫px)</option>
+                <option value="compact">Compact (10px)</option>
+                <option value="standard">Standard (12px)</option>
+                <option value="large">Large (13.5px)</option>
+                <option value="xl">XL (15px)</option>
               </select>
             </div>
 
@@ -169,9 +166,8 @@ export function EncounterPad({ patient }: { patient: Patient }) {
               variant="outline"
               onClick={() => window.print()}
               className="h-9 px-3 sm:px-4 rounded-xl font-semibold text-xs border-teal-300 bg-teal-50/70 text-teal-900 hover:bg-teal-100 shadow-2xs"
-              title="প্রিন্ট করতে বা PDF হিসেবে সেভ করে শেয়ার করতে ক্লিক করুন"
             >
-              <Printer className="h-4 w-4 mr-1.5 text-teal-700" /> প্রিন্ট / PDF
+              <Printer className="h-4 w-4 mr-1.5 text-teal-700" /> Print / PDF
             </Button>
             <span
               className="hidden sm:inline-flex items-center px-2 py-1 rounded-lg text-[10px] font-mono font-bold bg-slate-100 text-slate-700 border border-slate-200"

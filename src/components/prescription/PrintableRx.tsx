@@ -14,7 +14,6 @@ import { safeFormatDate, toDateKey } from '@/lib/dateUtils';
 import {
   formatSubcontinentRxLine,
   stripAiGeneratedFindings,
-  toBengaliNumerals,
 } from '@/lib/prescriptionFormatters';
 import { getColumnGridClass, getPadTheme, getPaperDimensions } from '@/lib/prescriptionTheme';
 import type { Encounter, InvestigationReport, Patient, PrescriptionItem, Tenant } from '@/types/schema';
@@ -156,7 +155,7 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
           <RxWatermark tenant={tenant} theme={theme} targetPlacement="clinical_side" isColumnScope />
 
           <div className="space-y-1.5 overflow-hidden">
-            <PrintList heading="C/C (Chief Complaints)" values={encounter.chief_complaints} theme={theme} headingClass={headingSizeClass} />
+            <PrintList heading="C/C" values={encounter.chief_complaints} theme={theme} headingClass={headingSizeClass} />
 
             {((encounter.drug_history && encounter.drug_history.length > 0) || (patient.drug_history && patient.drug_history.length > 0)) && (
               <div className="mb-1.5">
@@ -177,7 +176,7 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
 
             {(patient.chronic_conditions?.length > 0 || patient.allergies?.length > 0 || patient.medical_surgical_history) && (
               <div className="mb-1">
-                <div className={`font-bold ${theme.accentColorClass} ${headingSizeClass}`}>H/O (Past History)</div>
+                <div className={`font-bold ${theme.accentColorClass} ${headingSizeClass}`}>H/O</div>
                 {patient.chronic_conditions?.length > 0 && <div>• Illness: {patient.chronic_conditions.join(', ')}</div>}
                 {patient.allergies?.length > 0 && <div className="font-bold text-rose-700">• Allergy: {patient.allergies.join(', ')}</div>}
                 {patient.medical_surgical_history && <div>• Notes: {patient.medical_surgical_history}</div>}
@@ -186,21 +185,22 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
 
             {manualOe && (
               <div className="mb-1">
-                <div className={`font-bold ${theme.accentColorClass} ${headingSizeClass}`}>O/E (On Examination)</div>
+                <div className={`font-bold ${theme.accentColorClass} ${headingSizeClass}`}>O/E</div>
                 <p className="whitespace-pre-line text-slate-800">{manualOe}</p>
               </div>
             )}
 
-            <PrintList heading="Investigations (Lab Tests)" theme={theme} headingClass={headingSizeClass}>
-              {reports.map((r) => (
-                <div key={r.id}>
-                  • {r.test_name}{r.abnormality_flags.length > 0 ? ` (${r.abnormality_flags.join(', ')})` : ''}
-                </div>
-              ))}
-              {reports.length === 0 && <div className="text-neutral-400">—</div>}
-            </PrintList>
+            {reports.length > 0 && (
+              <PrintList heading="Ix" theme={theme} headingClass={headingSizeClass}>
+                {reports.map((r) => (
+                  <div key={r.id}>
+                    • {r.test_name}{r.abnormality_flags.length > 0 ? ` (${r.abnormality_flags.join(', ')})` : ''}
+                  </div>
+                ))}
+              </PrintList>
+            )}
 
-            <PrintList heading="Diagnosis (Dx)" values={encounter.diagnosis} theme={theme} headingClass={headingSizeClass} />
+            <PrintList heading="Dx" values={encounter.diagnosis} theme={theme} headingClass={headingSizeClass} />
           </div>
         </div>
 
@@ -218,13 +218,13 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
                   <li key={item.id} className="break-words">
                     <div className="flex flex-wrap items-baseline gap-1">
                       <span className={`font-bold ${medTitleSizeClass} ${theme.titleColorClass}`}>
-                        {toBengaliNumerals(i + 1)}. {title}
+                        {i + 1}. {title}
                       </span>
                     </div>
                     {taperingLines && taperingLines.length > 0 ? (
                       <div className="ml-3 mt-0.5 flex flex-col gap-0.5">
                         {taperingLines.map((line, lIdx) => (
-                          <div key={lIdx} className="text-[10.5px] font-medium text-neutral-800">{line}</div>
+                          <div key={lIdx} className={`${medDetailSizeClass} font-semibold text-slate-800`}>{line}</div>
                         ))}
                       </div>
                     ) : (
@@ -246,7 +246,7 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
           <div className="mt-auto">
             {encounter.advice.length > 0 && (
               <div className="mb-1.5 pt-1.5 border-t border-slate-200">
-                <div className={`font-bold mb-0.5 ${theme.accentColorClass} ${headingSizeClass}`}>Advice / পরামর্শ:</div>
+                <div className={`font-bold mb-0.5 ${theme.accentColorClass} ${headingSizeClass}`}>Advice:</div>
                 <ul className="list-disc pl-4 space-y-0.5 text-slate-800">
                   {encounter.advice.map((a) => <li key={a} className="leading-snug">{a}</li>)}
                 </ul>
@@ -255,7 +255,7 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
 
             {(encounter.follow_up_text || encounter.follow_up_date) && (
               <div className={`mb-1.5 ${baseFontSizeClass} font-bold text-neutral-900 border-l-2 ${theme.borderClass} pl-2 py-0.5 bg-slate-50 rounded-r`}>
-                Next Visit / Follow-up:{' '}
+                Follow-up:{' '}
                 {encounter.follow_up_text || safeFormatDate(encounter.follow_up_date, 'dd/MM/yyyy')}
                 {encounter.follow_up_text && encounter.follow_up_date && !encounter.follow_up_text.includes(toDateKey(encounter.follow_up_date)) && (
                   <span className="font-normal text-[10px] text-neutral-600 ml-1">

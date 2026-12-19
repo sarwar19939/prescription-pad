@@ -57,34 +57,34 @@ export function PrescriplyClinicalSidebar({
   };
 
   return (
-    <div className="flex flex-col gap-4 text-xs">
-      {/* 1. Chief Complaints (C/C) Section */}
+    <div className="flex flex-col gap-5 text-xs">
+      {/* 1. Chief Complaints (C/C) */}
       <ClinicalCcSection encounter={encounter} patient={patient} />
 
-      {/* 2. Drug History (চলমান ও পূর্বের ওষুধ) Section — directly below C/C */}
+      {/* 2. Drug History */}
       <ClinicalDrugHistorySection encounter={encounter} patient={patient} />
 
-      {/* 3. Patient History & Allergies Section */}
+      {/* 3. H/O & Allergies */}
       <ClinicalHistorySection patient={patient} encounter={encounter} />
 
-      {/* 4. Physical Examination (O/E) & Vitals Section */}
+      {/* 4. O/E & Vitals */}
       <ClinicalOeSection encounter={encounter} />
 
-      {/* 5. Diagnosis (Dx) & Clinical Protocols */}
-      <div className="space-y-1.5 pt-1 border-t border-slate-200">
+      {/* 5. Dx */}
+      <div className="space-y-2 pt-2 border-t border-slate-200/80">
         <div className="flex items-center justify-between flex-wrap gap-1">
-          <span className="font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1">
-            <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> Diagnosis (Dx / রোগ নির্ণয়)
+          <span className="font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+            <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> Dx
           </span>
           <div className="flex items-center gap-1">
             <ClinicalPhotoDialog encounter={encounter} patient={patient} />
-            <ProtocolTemplatesDialog encounter={encounter} patient={patient} compact triggerLabel="টেমপ্লেট" />
+            <ProtocolTemplatesDialog encounter={encounter} patient={patient} compact triggerLabel="Templates" />
             <button
               type="button"
               onClick={() => setShowDxPresets(!showDxPresets)}
               className="text-[10px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 px-2 py-0.5 rounded border border-teal-200 flex items-center gap-0.5 transition-colors"
             >
-              {showDxPresets ? <>সংক্ষেপ <ChevronUp className="h-3 w-3" /></> : <>+ অপশন <ChevronDown className="h-3 w-3" /></>}
+              {showDxPresets ? <>Hide <ChevronUp className="h-3 w-3" /></> : <>+ Presets <ChevronDown className="h-3 w-3" /></>}
             </button>
           </div>
         </div>

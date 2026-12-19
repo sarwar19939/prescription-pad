@@ -160,9 +160,9 @@ export function formatSubcontinentSchedule(schedule?: string | null): string {
   if (/sos/i.test(s)) {
     return 'প্রয়োজনে (SOS)';
   }
-  if (/^\d+\s*\+\s*\d+\s*\+\s*\d+(\s*\+\s*\d+)?$/.test(s)) {
+  if (/^\d+(\.\d+)?\s*\+\s*\d+(\.\d+)?\s*\+\s*\d+(\.\d+)?(\s*\+\s*\d+(\.\d+)?)?$/.test(s)) {
     const parts = s.split('+').map((p) => toBengaliNumerals(p.trim()));
-    return parts.join(' + ');
+    return parts.join('+');
   }
   return toBengaliNumerals(s);
 }
@@ -225,15 +225,30 @@ export function formatSubcontinentDuration(duration?: string | null): string {
   return toBengaliNumerals(d);
 }
 
+const BOILERPLATE_TAPERING_NOTE_RE =
+  /^(\d+|[০-৯]+)(ম|য়|র্থ)?\s*(সপ্তাহ|ধাপ|৫ দিন)|প্রাথমিক মাত্রা|টেপারিং মাত্রা|উচ্চ মাত্রা|মাঝারি মাত্রা|সর্বনিম্ন মাত্রা|কম মাত্রা দিয়ে শুরু|পরবর্তী সপ্তাহগুলোতে নিয়মিত|পরবর্তী ৫ দিন|শেষ ৫ দিন/i;
+
+export function formatTaperingStepLine(
+  schedule?: string | null,
+  duration?: string | null,
+  mealTiming?: MealTiming | string | null,
+  note?: string | null,
+): string {
+  const s = formatSubcontinentSchedule(schedule);
+  const d = formatSubcontinentDuration(duration);
+  const rawNote = (note || '').trim();
+  const cleanNote = rawNote && !BOILERPLATE_TAPERING_NOTE_RE.test(rawNote) ? ` (${rawNote})` : '';
+  // Only include meal timing if explicitly non-default (e.g. Before Meal / With Meal)
+  const mealNorm = (mealTiming || '').trim().toLowerCase();
+  const m =
+    mealNorm === 'before meal' || mealNorm === 'with meal'
+      ? formatSubcontinentMealTiming(mealTiming)
+      : '';
+  return `${[s, m, d].filter(Boolean).join(' — ')}${cleanNote}`;
+}
+
 /**
- * Formats a full prescription line matching BMDC & subcontinent chamber standards:
- * Automatically adapts format for:
- * - Creams / Ointments (instructions + route, e.g. "সারা শরীরে ভালোভাবে মেখে ৮-১২ ঘণ্টা পর ধুয়ে ফেলবেন — ১ দিন")
- * - Syrups (spoon/ml + meal timing, e.g. "১ চামচ করে দিনে ৩ বার — খাবারের পরে — ৫ দিন")
- * - Suppositories & Pessaries (rectal / vaginal route, e.g. "১টি করে সাপোজিটরি পায়ুপথে — প্রয়োজনে (SOS)")
- * - Injections (IV/IM route, e.g. "শিরায় (IV) ধীরে ধীরে পুশ করবেন — দিনে ১ বার — ৩ দিন")
- * - Drops / Inhalers
- * - Standard Oral Tablets / Capsules
+ * Formats a full prescription line matching BMDC & subcontinent chamber standards.
  */
 export function formatSubcontinentRxLine(item: Partial<PrescriptionItem>): {
   title: string;
@@ -257,14 +272,9 @@ export function formatSubcontinentRxLine(item: Partial<PrescriptionItem>): {
 
   let taperingLines: string[] | undefined;
   if (item.tapering_steps && item.tapering_steps.length > 0) {
-    taperingLines = item.tapering_steps.map((st, i) => {
-      const stepPrefix = i === 0 ? 'ধাপ ১' : `অতঃপর ধাপ ${toBengaliNumerals(i + 1)}`;
-      const s = formatSubcontinentSchedule(st.schedule);
-      const m = formatSubcontinentMealTiming(st.meal_timing || item.meal_timing);
-      const d = formatSubcontinentDuration(st.duration);
-      const note = st.note ? ` (${st.note})` : '';
-      return `${stepPrefix}: ${[s, m, d].filter(Boolean).join(' — ')}${note}`;
-    });
+    taperingLines = item.tapering_steps.map((st) =>
+      formatTaperingStepLine(st.schedule, st.duration, st.meal_timing || item.meal_timing, st.note),
+    );
   }
 
   let sched = formatSubcontinentSchedule(item.schedule);

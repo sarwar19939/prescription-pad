@@ -87,7 +87,7 @@ export function ConsultationClient({ patientId }: { patientId: string }) {
               viewMode === 'pad' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <FileText className="h-3.5 w-3.5 text-teal-600" /> প্রেসক্রিপশন প্যাড
+            <FileText className="h-3.5 w-3.5 text-teal-600" /> Prescription Pad
           </button>
           <button
             type="button"
@@ -96,7 +96,7 @@ export function ConsultationClient({ patientId }: { patientId: string }) {
               viewMode === 'split' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <Columns2 className="h-3.5 w-3.5 text-teal-600" /> স্প্লিট ভিউ
+            <Columns2 className="h-3.5 w-3.5 text-teal-600" /> Split View
           </button>
           <button
             type="button"
@@ -105,7 +105,7 @@ export function ConsultationClient({ patientId }: { patientId: string }) {
               viewMode === 'history' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
-            <History className="h-3.5 w-3.5 text-teal-600" /> অতীত ইতিহাস ও ল্যাব ({historyCount + labCount})
+            <History className="h-3.5 w-3.5 text-teal-600" /> History &amp; Labs ({historyCount + labCount})
           </button>
         </div>
 
@@ -115,7 +115,7 @@ export function ConsultationClient({ patientId }: { patientId: string }) {
           onClick={() => setCopilotOpen(true)}
           className="h-8 sm:h-9 gap-1.5 border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 font-semibold text-xs rounded-xl px-2.5 sm:px-3.5 shadow-2xs ml-auto sm:ml-0"
         >
-          <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> AI কো-পাইলট
+          <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> AI Co-Pilot
         </Button>
       </div>
 

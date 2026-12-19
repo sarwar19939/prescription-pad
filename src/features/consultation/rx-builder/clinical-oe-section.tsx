@@ -85,6 +85,7 @@ const OPPOSING_PAIRS: Array<[RegExp, RegExp]> = [
 
 export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
   const [showAllOe, setShowAllOe] = useState(false);
+  const [showVitalPresets, setShowVitalPresets] = useState(false);
   const [selectedOeTab, setSelectedOeTab] = useState(0);
   const [oeSearchInput, setOeSearchInput] = useState('');
   const [activeVitalTab, setActiveVitalTab] = useState<keyof VitalsT>('bp');
@@ -204,11 +205,11 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
   const cell = 'h-8 w-full rounded-lg border border-slate-300 px-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-500/30';
 
   return (
-    <div className="space-y-2 pt-1 border-t border-slate-200">
+    <div className="space-y-2.5 pt-2 border-t border-slate-200/80">
       <div className="flex items-center justify-between">
         <span className="font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5 text-xs">
           <Stethoscope className="h-3.5 w-3.5 text-teal-600" />
-          O/E ও ভাইটালস (Physical Examination)
+          O/E &amp; Vitals
         </span>
         <div className="flex items-center gap-1">
           {localOe.trim() && (
@@ -217,14 +218,14 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
               onClick={() => { setLocalOe(''); saveOeDebounced(''); }}
               className="text-[10px] font-semibold text-slate-500 hover:text-rose-600 bg-slate-100 hover:bg-rose-50 px-1.5 py-0.5 rounded border border-slate-200 flex items-center gap-0.5 transition-colors"
             >
-              <RotateCcw className="h-2.5 w-2.5" /> মুছুন
+              <RotateCcw className="h-2.5 w-2.5" /> Clear
             </button>
           )}
           <button type="button" onClick={applyAllNormal} className="text-[10px] font-bold text-emerald-800 bg-emerald-50 hover:bg-emerald-100 border border-emerald-300 px-2 py-0.5 rounded-md flex items-center gap-1 transition-colors shadow-2xs">
-            <Sparkles className="h-3 w-3 text-emerald-600" /> ★ All Normal
+            <Sparkles className="h-3 w-3 text-emerald-600" /> All Normal
           </button>
           <button type="button" onClick={() => setShowAllOe(!showAllOe)} className="text-[10px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 px-2 py-0.5 rounded border border-teal-200 flex items-center gap-0.5 transition-colors">
-            {showAllOe ? <>সংক্ষেপ <ChevronUp className="h-3 w-3" /></> : <>+ অপশন <ChevronDown className="h-3 w-3" /></>}
+            {showAllOe ? <>Hide <ChevronUp className="h-3 w-3" /></> : <>+ Presets <ChevronDown className="h-3 w-3" /></>}
           </button>
         </div>
       </div>
@@ -234,7 +235,13 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
         {VITAL_FIELDS.map((f) => (
           <label key={f.key} className="grid gap-0.5 text-[10px] font-semibold text-slate-600">
             <span className="flex items-center justify-between">
-              <span className="cursor-pointer hover:text-teal-700" onClick={() => setActiveVitalTab(f.key)}>
+              <span
+                className="cursor-pointer hover:text-teal-700"
+                onClick={() => {
+                  setActiveVitalTab(f.key);
+                  setShowVitalPresets(true);
+                }}
+              >
                 {f.label}
               </span>
               <span className="font-normal text-slate-400 text-[9px]">{f.unit}</span>
@@ -245,17 +252,26 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
               onChange={(e) => setVital(f.key, e.target.value)}
               onFocus={() => setActiveVitalTab(f.key)}
               placeholder={f.placeholder}
-              className={`${cell} ${activeVitalTab === f.key ? 'border-teal-600 ring-1 ring-teal-500/30' : ''}`}
+              className={`${cell} ${activeVitalTab === f.key && showVitalPresets ? 'border-teal-600 ring-1 ring-teal-500/30' : ''}`}
             />
           </label>
         ))}
       </div>
 
-      {/* Vitals 1-Click Fast Presets (বিপি, পালস, জ্বর, অক্সিজেন ক্লিক করলেই ইনপুট হবে, আবার ইচ্ছামতো লিখতেও পারবেন) */}
-      <div className="rounded-lg bg-slate-50/90 border border-slate-200 p-2 space-y-1.5 text-xs">
-        <div className="flex items-center justify-between gap-1 flex-wrap">
-          <div className="flex items-center gap-1">
-            <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">প্রিসেট:</span>
+      {/* Collapsible Vitals 1-Click Presets */}
+      <div className="flex items-center justify-between">
+        <button
+          type="button"
+          onClick={() => setShowVitalPresets(!showVitalPresets)}
+          className="text-[10px] font-semibold text-slate-500 hover:text-teal-700 flex items-center gap-0.5"
+        >
+          {showVitalPresets ? <>Hide Vital Presets <ChevronUp className="h-3 w-3" /></> : <>+ Vital Presets <ChevronDown className="h-3 w-3" /></>}
+        </button>
+      </div>
+
+      {showVitalPresets && (
+        <div className="rounded-lg bg-slate-50/90 border border-slate-200 p-2 space-y-1.5 text-xs animate-in fade-in duration-100">
+          <div className="flex items-center gap-1 flex-wrap">
             {(['bp', 'pulse', 'temp', 'spo2', 'weight'] as Array<keyof VitalsT>).map((k) => (
               <button
                 key={k}
@@ -267,34 +283,32 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                {k === 'bp' ? 'BP (বিপি)' : k === 'pulse' ? 'Pulse' : k === 'temp' ? 'জ্বর (Temp)' : k === 'spo2' ? 'SpO₂' : 'Weight'}
+                {k === 'bp' ? 'BP' : k === 'pulse' ? 'Pulse' : k === 'temp' ? 'Temp' : k === 'spo2' ? 'SpO₂' : 'Weight'}
               </button>
             ))}
           </div>
-          <span className="text-[9px] text-slate-400 hidden sm:inline">১-ক্লিকে সেট করুন বা ঘরে টাইপ করুন</span>
-        </div>
 
-        {/* Selected Vital Preset Chips */}
-        <div className="flex flex-wrap items-center gap-1 pt-0.5">
-          {VITAL_PRESETS[activeVitalTab].map((p) => {
-            const isCurrent = localVitals[activeVitalTab] === p.value;
-            return (
-              <button
-                key={p.value}
-                type="button"
-                onClick={() => setVital(activeVitalTab, p.value)}
-                className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border transition-all ${
-                  isCurrent
-                    ? 'bg-teal-800 text-white border-teal-800 font-bold shadow-2xs'
-                    : 'bg-white text-slate-700 border-slate-200 hover:border-teal-500 hover:bg-teal-50'
-                }`}
-              >
-                {isCurrent ? '✓ ' : ''}{p.label}
-              </button>
-            );
-          })}
+          <div className="flex flex-wrap items-center gap-1 pt-0.5">
+            {VITAL_PRESETS[activeVitalTab].map((p) => {
+              const isCurrent = localVitals[activeVitalTab] === p.value;
+              return (
+                <button
+                  key={p.value}
+                  type="button"
+                  onClick={() => setVital(activeVitalTab, p.value)}
+                  className={`text-[10px] font-semibold px-2 py-0.5 rounded-md border transition-all ${
+                    isCurrent
+                      ? 'bg-teal-800 text-white border-teal-800 font-bold shadow-2xs'
+                      : 'bg-white text-slate-700 border-slate-200 hover:border-teal-500 hover:bg-teal-50'
+                  }`}
+                >
+                  {isCurrent ? '✓ ' : ''}{p.label}
+                </button>
+              );
+            })}
+          </div>
         </div>
-      </div>
+      )}
 
       {vitalAnalysis.alerts.length > 0 && (
         <div className="flex flex-wrap gap-1">
@@ -320,7 +334,7 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
             setOeSearchInput('');
           }}
           searchFn={searchOeSuggestions}
-          placeholder="O/E খুঁজুন বা লিখুন (যেমন: chest, abdomen, tenderness, jaundice, anemia)..."
+          placeholder="Search O/E findings..."
         />
       </div>
 

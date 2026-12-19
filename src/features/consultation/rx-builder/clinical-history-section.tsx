@@ -140,18 +140,18 @@ export function ClinicalHistorySection({
   };
 
   return (
-    <div className="space-y-2 pt-1 border-t border-slate-200">
+    <div className="space-y-2 pt-2 border-t border-slate-200/80">
       <div className="flex items-center justify-between">
         <span className="font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5 text-xs">
           <History className="h-3.5 w-3.5 text-teal-600" />
-          রোগীর অতীত ইতিহাস (H/O &amp; History)
+          H/O
         </span>
         <button
           type="button"
           onClick={() => setShowAllCategories(!showAllCategories)}
-          className="text-[11px] font-bold text-teal-700 hover:text-teal-900 flex items-center gap-0.5 bg-teal-50 px-2 py-0.5 rounded border border-teal-200/80 transition-colors"
+          className="text-[10px] font-bold text-teal-800 bg-teal-50 hover:bg-teal-100 flex items-center gap-0.5 px-2 py-0.5 rounded border border-teal-200 transition-colors"
         >
-          {showAllCategories ? <>সংক্ষেপ করুন <ChevronUp className="h-3 w-3" /></> : <>+ ৩৫+ ক্যাটাগরি <ChevronDown className="h-3 w-3" /></>}
+          {showAllCategories ? <>Hide <ChevronUp className="h-3 w-3" /></> : <>+ Categories <ChevronDown className="h-3 w-3" /></>}
         </button>
       </div>
 
@@ -163,12 +163,13 @@ export function ClinicalHistorySection({
           onSelect={handleSelectHistorySuggestion}
           onSubmitFreeText={handleAddFreeHistory}
           searchFn={searchHistorySuggestions}
-          placeholder="হিস্ট্রি খুঁজুন বা লিখুন (যেমন: Amenorrhea, DM, HTN, Asthma, Allergy)..."
+          placeholder="Search history (DM, HTN, Asthma, Allergy)..."
         />
       </div>
 
       {/* Active Selected Badges */}
-      <div className="flex flex-wrap gap-1 min-h-[22px]">
+      {(allergies.length > 0 || chronic.length > 0 || Boolean(surgicalHistory.trim())) && (
+      <div className="flex flex-wrap gap-1 pt-0.5">
         {allergies.map((a) => (
           <span
             key={a}
@@ -218,6 +219,7 @@ export function ClinicalHistorySection({
             </span>
           ))}
       </div>
+      )}
 
       {/* Chronic Modifier Panel */}
       {activeChronicModifier && (
