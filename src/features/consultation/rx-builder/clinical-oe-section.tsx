@@ -19,8 +19,10 @@ const VITAL_FIELDS: Array<{ key: keyof VitalsT; label: string; unit: string; pla
   { key: 'bp', label: 'BP', unit: 'mmHg', placeholder: '120/80' },
   { key: 'pulse', label: 'Pulse', unit: 'bpm', placeholder: '78' },
   { key: 'temp', label: 'Temp', unit: '°F', placeholder: '98.6' },
-  { key: 'weight', label: 'Wt', unit: 'kg', placeholder: '70' },
   { key: 'spo2', label: 'SpO₂', unit: '%', placeholder: '98' },
+  { key: 'weight', label: 'Wt', unit: 'kg', placeholder: '70' },
+  { key: 'fbs', label: 'FBS', unit: 'mmol/L', placeholder: '5.6' },
+  { key: 'rbs', label: 'RBS', unit: 'mmol/L', placeholder: '7.8' },
 ];
 
 export const VITAL_PRESETS: Record<keyof VitalsT, Array<{ label: string; value: string }>> = {
@@ -67,6 +69,22 @@ export const VITAL_PRESETS: Record<keyof VitalsT, Array<{ label: string; value: 
     { label: '75 kg', value: '75' },
     { label: '80 kg', value: '80' },
   ],
+  fbs: [
+    { label: '5.2 (Normal)', value: '5.2 mmol/L' },
+    { label: '6.1', value: '6.1 mmol/L' },
+    { label: '7.5 (High)', value: '7.5 mmol/L' },
+    { label: '10.0', value: '10.0 mmol/L' },
+    { label: '12.5', value: '12.5 mmol/L' },
+    { label: '15.0+', value: '15.0 mmol/L' },
+  ],
+  rbs: [
+    { label: '6.5 (Normal)', value: '6.5 mmol/L' },
+    { label: '8.2', value: '8.2 mmol/L' },
+    { label: '11.5 (High)', value: '11.5 mmol/L' },
+    { label: '14.0', value: '14.0 mmol/L' },
+    { label: '18.0', value: '18.0 mmol/L' },
+    { label: '22.0+', value: '22.0 mmol/L' },
+  ],
 };
 
 export const TOP_OE_CHIPS = [
@@ -93,7 +111,8 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
   const [localVitals, setLocalVitals] = useState<VitalsT>({
     bp: encounter.vitals?.bp || '', pulse: encounter.vitals?.pulse || '',
     temp: encounter.vitals?.temp || '', weight: encounter.vitals?.weight || '',
-    spo2: encounter.vitals?.spo2 || '',
+    spo2: encounter.vitals?.spo2 || '', fbs: encounter.vitals?.fbs || '',
+    rbs: encounter.vitals?.rbs || '',
   });
   const [localOe, setLocalOe] = useState<string>(encounter.clinical_findings || '');
 
@@ -104,7 +123,8 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
     setLocalVitals({
       bp: encounter.vitals?.bp || '', pulse: encounter.vitals?.pulse || '',
       temp: encounter.vitals?.temp || '', weight: encounter.vitals?.weight || '',
-      spo2: encounter.vitals?.spo2 || '',
+      spo2: encounter.vitals?.spo2 || '', fbs: encounter.vitals?.fbs || '',
+      rbs: encounter.vitals?.rbs || '',
     });
   }, [encounter.id, encounter.vitals]);
 
@@ -231,7 +251,7 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
       </div>
 
       {/* Vitals Grid with Free-Text Typing */}
-      <div className="grid grid-cols-5 gap-1.5">
+      <div className="grid grid-cols-4 gap-1.5">
         {VITAL_FIELDS.map((f) => (
           <label key={f.key} className="grid gap-0.5 text-[10px] font-semibold text-slate-600">
             <span className="flex items-center justify-between">
@@ -248,7 +268,7 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
             </span>
             <input
               type="text"
-              value={localVitals[f.key]}
+              value={localVitals[f.key] || ''}
               onChange={(e) => setVital(f.key, e.target.value)}
               onFocus={() => setActiveVitalTab(f.key)}
               placeholder={f.placeholder}
@@ -272,7 +292,7 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
       {showVitalPresets && (
         <div className="rounded-lg bg-slate-50/90 border border-slate-200 p-2 space-y-1.5 text-xs animate-in fade-in duration-100">
           <div className="flex items-center gap-1 flex-wrap">
-            {(['bp', 'pulse', 'temp', 'spo2', 'weight'] as Array<keyof VitalsT>).map((k) => (
+            {(['bp', 'pulse', 'temp', 'spo2', 'weight', 'fbs', 'rbs'] as Array<keyof VitalsT>).map((k) => (
               <button
                 key={k}
                 type="button"
@@ -283,7 +303,7 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
                     : 'bg-white text-slate-600 border border-slate-200 hover:bg-slate-100'
                 }`}
               >
-                {k === 'bp' ? 'BP' : k === 'pulse' ? 'Pulse' : k === 'temp' ? 'Temp' : k === 'spo2' ? 'SpO₂' : 'Weight'}
+                {k === 'bp' ? 'BP' : k === 'pulse' ? 'Pulse' : k === 'temp' ? 'Temp' : k === 'spo2' ? 'SpO₂' : k === 'weight' ? 'Weight' : k === 'fbs' ? 'FBS' : 'RBS'}
               </button>
             ))}
           </div>

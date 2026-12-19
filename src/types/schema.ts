@@ -73,6 +73,8 @@ export interface Vitals {
   temp: string;
   weight: string;
   spo2: string;
+  rbs?: string;
+  fbs?: string;
 }
 
 /* ------------------------------------------------------------------ */

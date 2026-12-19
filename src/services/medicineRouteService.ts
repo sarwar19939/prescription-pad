@@ -83,7 +83,7 @@ export function detectMedicineCategory(
     return 'rectal_suppository';
   }
 
-  // 3. Injections
+  // 3. Injections (including Insulin / SC biologics / LMWH)
   if (
     f === 'inj' ||
     f.includes('inject') ||
@@ -97,7 +97,8 @@ export function detectMedicineCategory(
     combined.includes('ceftriaxone') ||
     combined.includes('ketorolac inj') ||
     combined.includes('tramadol inj') ||
-    combined.includes('omeprazole iv')
+    combined.includes('omeprazole iv') ||
+    isSubcutaneousMedication(brand, generic)
   ) {
     return 'injection';
   }
@@ -202,6 +203,41 @@ export function detectMedicineCategory(
   }
 
   return 'oral_solid';
+}
+
+const SC_MED_RE =
+  /\b(insulin|ansulin|maxulin|insuglen|lantus|humulin|novorapid|novomix|mixtard|actrapid|insulatard|apidra|toujeo|tresiba|levemir|glargine|aspart|lispro|degludec|detemir|isophane|biphasic|semaglutide|ozempic|liraglutide|victoza|saxenda|enoxaparin|clexane|enoparin|heparin|tinzaparin|dalteparin|filgrastim|erythropoietin)\b/i;
+
+export function isInsulinMedication(brand?: string | null, generic?: string | null): boolean {
+  return /\b(insulin|ansulin|maxulin|insuglen|lantus|humulin|novorapid|novomix|mixtard|actrapid|insulatard|apidra|toujeo|tresiba|levemir|glargine|aspart|lispro|degludec|detemir|isophane|biphasic)\b/i.test(
+    `${brand || ''} ${generic || ''}`,
+  );
+}
+
+export function isSubcutaneousMedication(
+  brand?: string | null,
+  generic?: string | null,
+  schedule?: string | null,
+  instructions?: string | null,
+): boolean {
+  const names = `${brand || ''} ${generic || ''}`;
+  if (SC_MED_RE.test(names)) return true;
+  const hint = `${schedule || ''} ${instructions || ''}`;
+  return /\(\s*s\.?\s*c\.?\s*\)|\bsubcut(aneous)?\b|\bs\.c\.\b|ত্বকের নিচে/i.test(hint);
+}
+
+export function detectInjectionRoute(
+  brand?: string | null,
+  generic?: string | null,
+  schedule?: string | null,
+  instructions?: string | null,
+): string {
+  if (isSubcutaneousMedication(brand, generic, schedule, instructions)) return 'ত্বকের নিচে (SC)';
+  const hint = `${brand || ''} ${generic || ''} ${schedule || ''} ${instructions || ''}`;
+  if (/\bdeep\s*im\b|গভীর মাংসে/i.test(hint)) return 'গভীর মাংসে (Deep IM)';
+  if (/\(\s*im\s*\)|\bintramuscular\b|\bim\b|মাংসে/i.test(hint)) return 'মাংসে (IM)';
+  if (/\binfusion\b|\biv\s*drip\b|ইনফিউশন|স্যালাইন/i.test(hint)) return 'IV ইনফিউশন (স্যালাইনে)';
+  return 'শিরায় (IV)';
 }
 
 /**
@@ -310,26 +346,29 @@ export function getCategoryDosageProfile(
         instructionPresets: [],
       };
 
-    case 'injection':
+    case 'injection': {
+      const isSc = isSubcutaneousMedication(brand, generic);
+      const isIns = isInsulinMedication(brand, generic);
       return {
         category: 'injection',
-        categoryLabelBn: 'ইনজেকশন',
+        categoryLabelBn: isSc ? 'ইনজেকশন (SC)' : 'ইনজেকশন',
         isTopical: false,
-        hideMealTiming: true,
-        defaultRoute: 'শিরায় (IV)',
-        defaultSchedule: 'দিনে ১ বার',
-        defaultMealTiming: 'প্রযোজ্য নয়',
-        defaultDuration: '৩ দিন',
+        hideMealTiming: !isIns,
+        defaultRoute: detectInjectionRoute(brand, generic),
+        defaultSchedule: isIns ? '10+0+6 IU' : 'দিনে ১ বার',
+        defaultMealTiming: isIns ? 'Before Meal' : 'প্রযোজ্য নয়',
+        defaultDuration: isIns ? 'চলবে (নিয়মিত)' : '৩ দিন',
         defaultSpecialInstructions: '',
         routeOptions: [
+          'ত্বকের নিচে (SC)',
           'শিরায় (IV)',
           'মাংসে (IM)',
-          'ত্বকের নিচে (SC)',
           'IV ইনফিউশন (স্যালাইনে)',
           'গভীর মাংসে (Deep IM)',
         ],
         instructionPresets: [],
       };
+    }
 
     case 'drops':
       return {

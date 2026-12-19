@@ -29,7 +29,7 @@ interface PrintableRxProps {
 }
 
 const VITAL_LABELS: Array<[keyof Encounter['vitals'], string]> = [
-  ['bp', 'BP'], ['pulse', 'Pulse'], ['temp', 'Temp'], ['weight', 'Wt'], ['spo2', 'SpO₂'],
+  ['bp', 'BP'], ['pulse', 'Pulse'], ['temp', 'Temp'], ['weight', 'Wt'], ['spo2', 'SpO₂'], ['fbs', 'FBS'], ['rbs', 'RBS'],
 ];
 
 export function PrintableRx({ tenant, patient, encounter, items, reports }: PrintableRxProps) {
@@ -192,11 +192,15 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
 
             {reports.length > 0 && (
               <PrintList heading="Ix" theme={theme} headingClass={headingSizeClass}>
-                {reports.map((r) => (
-                  <div key={r.id}>
-                    • {r.test_name}{r.abnormality_flags.length > 0 ? ` (${r.abnormality_flags.join(', ')})` : ''}
-                  </div>
-                ))}
+                {reports.map((r) => {
+                  const entries = Object.entries(r.extracted_metrics || {}).filter(([, v]) => String(v || '').trim() !== '');
+                  const val = entries.slice(0, 2).map(([k, v]) => (k === 'Result' ? String(v) : `${k}: ${v}`)).join(', ');
+                  return (
+                    <div key={r.id}>
+                      • {r.test_name}{val ? ` — ${val}` : ''}{r.abnormality_flags.length > 0 ? ` (${r.abnormality_flags.join(', ')})` : ''}
+                    </div>
+                  );
+                })}
               </PrintList>
             )}
 

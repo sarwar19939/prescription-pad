@@ -7,7 +7,7 @@
  * - Duration in days/months (৫ দিন, ৭ দিন, ১৪ দিন, চলবে)
  */
 import type { DosageForm, MealTiming, PrescriptionItem } from '@/types/schema';
-import { detectMedicineCategory } from '@/services/medicineRouteService';
+import { detectMedicineCategory, isInsulinMedication } from '@/services/medicineRouteService';
 
 /**
  * Sanitizes special instructions to completely prevent internal developer/AI/pediatric debug notes
@@ -318,16 +318,25 @@ export function formatSubcontinentRxLine(item: Partial<PrescriptionItem>): {
 
     const parts: string[] = [];
 
-    // Schedule / Frequency (e.g. দিনে ২ বার, রাতে ১ বার)
+    // Schedule / Frequency (strip duplicate (SC)/(IV)/(IM) tags when route pill already shows it)
+    if (category === 'injection' && route) {
+      sched = sched.replace(/\s*\(\s*(?:s\.?\s*c\.?|i\.?\s*v\.?|i\.?\s*m\.?|subcut(?:aneous)?)\s*\)/gi, '').trim();
+    }
     if (sched) {
       parts.push(sched);
     }
 
-    // Route (e.g. আক্রান্ত স্থানে (ত্বকে), সারা শরীরে)
+    // Route (e.g. আক্রান্ত স্থানে (ত্বকে), ত্বকের নিচে (SC), সারা শরীরে)
     if (route && route !== 'প্রযোজ্য নয়' && route !== 'Topical') {
       parts.push(route);
     } else if (category === 'topical') {
       parts.push('আক্রান্ত স্থানে');
+    }
+
+    // Preserve meal timing for Insulin injections (e.g. খাবারের পূর্বে)
+    if (category === 'injection' && isInsulinMedication(brand, item.generic_name)) {
+      const insMeal = formatSubcontinentMealTiming(item.meal_timing);
+      if (insMeal) parts.push(insMeal);
     }
 
     // Duration (e.g. ৭ দিন, ১৪ দিন)

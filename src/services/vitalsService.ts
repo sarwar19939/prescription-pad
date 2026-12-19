@@ -138,6 +138,28 @@ export function analyzeVitals(vitals?: Partial<Vitals> | null): VitalAnalysis {
     }
   }
 
+  // 5. Blood Sugar (FBS / RBS in mmol/L)
+  const fbs = parseNum(vitals.fbs);
+  if (fbs !== null) {
+    if (fbs < 3.9) {
+      alerts.push({ field: 'fbs', severity: 'rose', badge: `Hypoglycemia (FBS ${fbs})`, detail: 'Low fasting blood glucose.' });
+    } else if (fbs >= 11.1) {
+      alerts.push({ field: 'fbs', severity: 'rose', badge: `Severe High FBS (${fbs} mmol/L)`, detail: 'Markedly elevated fasting blood glucose.' });
+    } else if (fbs >= 7.0) {
+      alerts.push({ field: 'fbs', severity: 'amber', badge: `High FBS (${fbs} mmol/L)`, detail: 'Elevated fasting blood glucose (diabetic range).' });
+    }
+  }
+  const rbs = parseNum(vitals.rbs);
+  if (rbs !== null) {
+    if (rbs < 3.9) {
+      alerts.push({ field: 'rbs', severity: 'rose', badge: `Hypoglycemia (RBS ${rbs})`, detail: 'Low random blood glucose.' });
+    } else if (rbs >= 15.0) {
+      alerts.push({ field: 'rbs', severity: 'rose', badge: `Severe High RBS (${rbs} mmol/L)`, detail: 'Markedly elevated random blood glucose.' });
+    } else if (rbs >= 11.1) {
+      alerts.push({ field: 'rbs', severity: 'amber', badge: `High RBS (${rbs} mmol/L)`, detail: 'Elevated random blood glucose.' });
+    }
+  }
+
   // Determine overall status
   const hasCritical = alerts.some((a) => a.severity === 'rose');
   const hasCaution = alerts.some((a) => a.severity === 'amber');

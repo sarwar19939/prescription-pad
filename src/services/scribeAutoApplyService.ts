@@ -6,7 +6,12 @@
 import { db } from '@/db/localDb';
 import { cleanBrandName, normalizeDosageForm } from '@/lib/prescriptionFormatters';
 import { generateUUID } from '@/lib/uuid';
-import { detectMedicineCategory, getCategoryDosageProfile } from './medicineRouteService';
+import {
+  detectInjectionRoute,
+  detectMedicineCategory,
+  getCategoryDosageProfile,
+  isInsulinMedication,
+} from './medicineRouteService';
 import { searchMedicinesRanked } from './medicineSearchService';
 import type {
   Encounter,
@@ -59,19 +64,33 @@ export async function applyScribeToEncounter(
   const mergedComplaints = mergeUniqueStrings(freshEncounter.chief_complaints, data.chief_complaints);
   const complaintsAdded = mergedComplaints.length - (freshEncounter.chief_complaints?.length || 0);
 
-  // 2. Vitals
-  const prevVitals = freshEncounter.vitals || { bp: '', pulse: '', temp: '', weight: '', spo2: '' };
+  // 2. Vitals (including FBS / RBS blood sugar from vitals_mentioned or investigations_mentioned)
+  const prevVitals = freshEncounter.vitals || { bp: '', pulse: '', temp: '', weight: '', spo2: '', fbs: '', rbs: '' };
   const vIn = data.vitals_mentioned || {};
+  let extractedFbs = (vIn.fbs || '').trim();
+  let extractedRbs = (vIn.rbs || '').trim();
+  for (const inv of data.investigations_mentioned || []) {
+    const nm = (inv.test_name || '').toLowerCase();
+    const firstMetric = Object.values(inv.extracted_metrics || {})[0] || inv.result_summary || '';
+    const numMatch = String(firstMetric).match(/\d+(?:\.\d+)?(?:\s*[-–]\s*\d+(?:\.\d+)?)?\s*(?:mmol\/l|mg\/dl)?/i);
+    if (!extractedFbs && /\b(fbs|fbg|fasting blood (sugar|glucose))\b/i.test(nm) && numMatch) {
+      extractedFbs = /mmol|mg/i.test(numMatch[0]) ? numMatch[0].trim() : `${numMatch[0].trim()} mmol/L`;
+    } else if (!extractedRbs && /\b(rbs|rbg|random blood (sugar|glucose)|blood (sugar|glucose))\b/i.test(nm) && numMatch) {
+      extractedRbs = /mmol|mg/i.test(numMatch[0]) ? numMatch[0].trim() : `${numMatch[0].trim()} mmol/L`;
+    }
+  }
   const updatedVitals: Vitals = {
     bp: vIn.bp || prevVitals.bp || '',
     pulse: vIn.pulse || prevVitals.pulse || '',
     temp: vIn.temp || prevVitals.temp || '',
     weight: vIn.weight || prevVitals.weight || '',
     spo2: vIn.spo2 || prevVitals.spo2 || '',
+    fbs: extractedFbs || prevVitals.fbs || '',
+    rbs: extractedRbs || prevVitals.rbs || '',
   };
   let vitalsUpdated = 0;
-  (['bp', 'pulse', 'temp', 'weight', 'spo2'] as Array<keyof Vitals>).forEach((k) => {
-    if (vIn[k] && vIn[k] !== prevVitals[k]) vitalsUpdated++;
+  (['bp', 'pulse', 'temp', 'weight', 'spo2', 'fbs', 'rbs'] as Array<keyof Vitals>).forEach((k) => {
+    if (updatedVitals[k] && updatedVitals[k] !== prevVitals[k]) vitalsUpdated++;
   });
 
   // 3. Drug History (Encounter + Patient)
@@ -213,7 +232,18 @@ export async function applyScribeToEncounter(
 
     const cat = detectMedicineCategory(matchedForm, matchedBrand, matchedGeneric);
     const prof = getCategoryDosageProfile(cat, matchedBrand, matchedGeneric);
+    const isIns = isInsulinMedication(matchedBrand, matchedGeneric);
     const isNonOral = cat !== 'oral_solid' && cat !== 'syrup';
+    const resolvedRoute =
+      cat === 'injection'
+        ? detectInjectionRoute(matchedBrand, matchedGeneric, med.schedule, med.special_instructions)
+        : prof.defaultRoute || '';
+    const cleanedSchedule =
+      cat === 'injection'
+        ? (med.schedule || prof.defaultSchedule || 'দিনে ১ বার')
+            .replace(/\s*\(\s*(?:s\.?\s*c\.?|i\.?\s*v\.?|i\.?\s*m\.?|subcut(?:aneous)?)\s*\)/gi, '')
+            .trim()
+        : med.schedule || prof.defaultSchedule || '1+0+1';
 
     const id = generateUUID();
     insertedRxIds.push(id);
@@ -226,11 +256,16 @@ export async function applyScribeToEncounter(
       generic_name: matchedGeneric,
       dosage_form: matchedForm,
       strength: matchedStrength,
-      schedule: med.schedule || prof.defaultSchedule || '1+0+1',
-      meal_timing: isNonOral || prof.hideMealTiming ? '' : med.meal_timing || 'After Meal',
+      schedule: cleanedSchedule,
+      meal_timing:
+        isIns
+          ? med.meal_timing || 'Before Meal'
+          : isNonOral || prof.hideMealTiming
+          ? ''
+          : med.meal_timing || 'After Meal',
       duration: med.duration || prof.defaultDuration || '7 Days',
       special_instructions: '',
-      route: prof.defaultRoute || '',
+      route: resolvedRoute,
       created_at: new Date(Date.now() + rxToInsert.length * 10).toISOString(),
       updated_at: ts,
       sync_status: 'pending',

@@ -9,7 +9,7 @@ const SYSTEM_INSTRUCTION = `You are an expert bilingual (Bengali + English) Ambi
 Listen carefully to the full consultation audio (doctor-patient conversation OR doctor's spoken case summary in Bengali, English, or Banglish) and extract EVERY clinical detail into structured JSON:
 
 1. chief_complaints: Array of concise Medical English complaints with duration (e.g. "High-grade fever for 5 days", "Dry cough for 3 days"). Translate all spoken Bengali symptoms into standard Medical English.
-2. vitals_mentioned: Extract BP (e.g. "110/70"), pulse (e.g. "84 bpm"), temp (e.g. "101°F"), weight (e.g. "65 kg"), spo2 (e.g. "98%") if mentioned.
+2. vitals_mentioned: Extract BP (e.g. "110/70"), pulse (e.g. "84 bpm"), temp (e.g. "101°F"), weight (e.g. "65 kg"), spo2 (e.g. "98%"), fbs (fasting blood sugar, e.g. "19.7 mmol/L"), rbs (random blood sugar, e.g. "20-25 mmol/L") if mentioned.
 3. chronic_conditions: Array of chronic illnesses mentioned (e.g. "Diabetes Mellitus (DM)", "Hypertension (HTN)", "Bronchial Asthma").
 4. allergies: Array of drug/food allergies mentioned (e.g. "Penicillin Allergy").
 5. drug_history: Array of prior or ongoing medicines taken by the patient BEFORE today's prescription (e.g. "Tab. Azithromycin (taken previously)", "Tab. Metformin 500mg (ongoing)").
@@ -24,13 +24,13 @@ Listen carefully to the full consultation audio (doctor-patient conversation OR 
 14. summary: 1-2 sentence clinical summary in English.
 15. transcript: Brief clean English/Bengali summary transcript of what was spoken.
 
-IMPORTANT: Fasting/Random blood sugar (খালি পেটে / খাওয়ার পরে সুগার) in mmol/L or mg/dL MUST go into investigations_mentioned (NEVER into vitals_mentioned.weight!).
+IMPORTANT: Fasting/Random blood sugar (খালি পেটে / খাওয়ার পরে সুগার) in mmol/L or mg/dL goes into vitals_mentioned.fbs / vitals_mentioned.rbs AND investigations_mentioned (NEVER into vitals_mentioned.weight!). For Insulin / LMWH / GLP-1 injections, keep clean dosage schedule like "10+0+6 IU" with meal_timing "Before Meal" (do NOT append "(SC)" inside schedule).
 ONLY extract clinical facts genuinely present in the audio/text. Do NOT hallucinate vitals, lab numbers, or chronic illnesses that were not spoken. If examination_findings were not stated, return "".
 
 Return STRICT JSON matching this exact shape:
 {
   "chief_complaints": string[],
-  "vitals_mentioned": { "bp"?: string, "pulse"?: string, "temp"?: string, "weight"?: string, "spo2"?: string },
+  "vitals_mentioned": { "bp"?: string, "pulse"?: string, "temp"?: string, "weight"?: string, "spo2"?: string, "fbs"?: string, "rbs"?: string },
   "chronic_conditions": string[],
   "allergies": string[],
   "drug_history": string[],

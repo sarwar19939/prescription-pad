@@ -23,7 +23,12 @@ import {
   normalizeDosageForm,
   sanitizeSpecialInstructions,
 } from '@/lib/prescriptionFormatters';
-import { detectMedicineCategory, getCategoryDosageProfile } from '@/services/medicineRouteService';
+import {
+  detectInjectionRoute,
+  detectMedicineCategory,
+  getCategoryDosageProfile,
+  isSubcutaneousMedication,
+} from '@/services/medicineRouteService';
 import { checkMedicineWithCatalog, type SafetyWarning } from './safety';
 import { SafetyBanners } from './safety-banners';
 import { parseShorthand } from './shorthand';
@@ -145,11 +150,24 @@ export function RxRow({
 
     // 3. For any non-oral category (suppository, injection, drops, inhaler)
     if (genuineCat !== 'oral_solid' && genuineCat !== 'syrup') {
-      if (item.meal_timing) {
+      if (item.meal_timing && profile.hideMealTiming) {
         updates.meal_timing = undefined;
       }
       if (!item.route && profile.defaultRoute) {
         updates.route = profile.defaultRoute;
+      }
+    }
+
+    // 4. Auto-fix subcutaneous injections (Insulin / GLP-1 / LMWH / "(SC)") mistakenly set to IV
+    if (
+      genuineCat === 'injection' &&
+      isSubcutaneousMedication(item.brand_name, item.generic_name, item.schedule, item.special_instructions)
+    ) {
+      if (!item.route || item.route === 'শিরায় (IV)') {
+        updates.route = detectInjectionRoute(item.brand_name, item.generic_name, item.schedule, item.special_instructions);
+      }
+      if (item.schedule && /\(\s*s\.?\s*c\.?\s*\)/i.test(item.schedule)) {
+        updates.schedule = item.schedule.replace(/\s*\(\s*s\.?\s*c\.?\s*\)/gi, '').trim();
       }
     }
 

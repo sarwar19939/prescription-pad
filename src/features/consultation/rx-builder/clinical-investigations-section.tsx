@@ -100,27 +100,41 @@ export function ClinicalInvestigationsSection({
       {/* Advised Tests List for Today's Visit */}
       {reports.length > 0 && (
         <div className="flex flex-wrap gap-1">
-          {reports.map((r) => (
-            <span
-              key={r.id}
-              className="inline-flex items-center gap-1 rounded-md border border-slate-300 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-800 shadow-2xs"
-            >
-              <span>• {r.test_name}</span>
-              {r.abnormality_flags.length > 0 && (
-                <span className="text-rose-600 font-bold text-[10px]">
-                  ({r.abnormality_flags.join(', ')})
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => void removeInvestigation(r.id)}
-                className="text-slate-400 hover:text-rose-600 ml-0.5"
-                title="Remove"
+          {reports.map((r) => {
+            const metricEntries = Object.entries(r.extracted_metrics || {}).filter(
+              ([, v]) => v !== undefined && v !== null && String(v).trim() !== '',
+            );
+            const valueText =
+              metricEntries.length > 0
+                ? metricEntries.slice(0, 2).map(([k, v]) => (k === 'Result' ? String(v) : `${k}: ${v}`)).join(', ')
+                : r.ai_summary && r.ai_summary.length <= 45
+                ? r.ai_summary
+                : '';
+            return (
+              <span
+                key={r.id}
+                className="inline-flex flex-wrap items-center gap-1 rounded-md border border-slate-300 bg-slate-50 px-2 py-0.5 text-[11px] font-semibold text-slate-800 shadow-2xs"
               >
-                <Trash2 className="h-3 w-3" />
-              </button>
-            </span>
-          ))}
+                <span>
+                  • {r.test_name}
+                  {valueText ? <strong className="ml-1 text-teal-800 font-mono text-[10px]">— {valueText}</strong> : null}
+                </span>
+                {r.abnormality_flags.length > 0 && (
+                  <span className="text-rose-600 font-bold text-[10px]">
+                    ({r.abnormality_flags.join(', ')})
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void removeInvestigation(r.id)}
+                  className="text-slate-400 hover:text-rose-600 ml-0.5"
+                  title="Remove"
+                >
+                  <Trash2 className="h-3 w-3" />
+                </button>
+              </span>
+            );
+          })}
         </div>
       )}
 
