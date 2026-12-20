@@ -14,9 +14,7 @@ import {
 } from './medicineRouteService';
 import { searchMedicinesRanked } from './medicineSearchService';
 import type {
-  Encounter,
   InvestigationReport,
-  Patient,
   PrescriptionItem,
   Vitals,
 } from '@/types/schema';
@@ -52,19 +50,28 @@ export async function applyScribeToEncounter(
     throw new Error('Active encounter or patient record not found.');
   }
 
-  // Snapshot for 1-click Undo
-  const prevEncounter = { ...freshEncounter };
-  const prevPatient = { ...freshPatient };
   const insertedReportIds: string[] = [];
   const insertedRxIds: string[] = [];
+  const addedVitalsKeys: Partial<Record<keyof Vitals, string>> = {};
+  const addedComplaints: string[] = [];
+  const addedDrugHistory: string[] = [];
+  const addedChronic: string[] = [];
+  const addedAllergies: string[] = [];
+  const addedDx: string[] = [];
+  const addedAdvice: string[] = [];
+  let addedFollowUp: string | null = null;
+  let addedOeText = '';
+  let addedSurgicalText = '';
 
   const ts = new Date().toISOString();
 
   // 1. Chief Complaints
-  const mergedComplaints = mergeUniqueStrings(freshEncounter.chief_complaints, data.chief_complaints);
-  const complaintsAdded = mergedComplaints.length - (freshEncounter.chief_complaints?.length || 0);
+  const baseComplaints = freshEncounter.chief_complaints || [];
+  const mergedComplaints = mergeUniqueStrings(baseComplaints, data.chief_complaints);
+  addedComplaints.push(...mergedComplaints.slice(baseComplaints.length));
+  const complaintsAdded = addedComplaints.length;
 
-  // 2. Vitals (including FBS / RBS blood sugar from vitals_mentioned or investigations_mentioned)
+  // 2. Vitals — NEVER overwrite doctor-entered vitals; only fill blank fields!
   const prevVitals = freshEncounter.vitals || { bp: '', pulse: '', temp: '', weight: '', spo2: '', fbs: '', rbs: '' };
   const vIn = data.vitals_mentioned || {};
   let extractedFbs = (vIn.fbs || '').trim();
@@ -79,83 +86,73 @@ export async function applyScribeToEncounter(
       extractedRbs = /mmol|mg/i.test(numMatch[0]) ? numMatch[0].trim() : `${numMatch[0].trim()} mmol/L`;
     }
   }
-  const updatedVitals: Vitals = {
-    bp: vIn.bp || prevVitals.bp || '',
-    pulse: vIn.pulse || prevVitals.pulse || '',
-    temp: vIn.temp || prevVitals.temp || '',
-    weight: vIn.weight || prevVitals.weight || '',
-    spo2: vIn.spo2 || prevVitals.spo2 || '',
-    fbs: extractedFbs || prevVitals.fbs || '',
-    rbs: extractedRbs || prevVitals.rbs || '',
+  const incomingVitals: Partial<Vitals> = {
+    bp: vIn.bp, pulse: vIn.pulse, temp: vIn.temp, weight: vIn.weight, spo2: vIn.spo2,
+    fbs: extractedFbs || undefined, rbs: extractedRbs || undefined,
   };
+  const updatedVitals: Vitals = { ...prevVitals };
   let vitalsUpdated = 0;
   (['bp', 'pulse', 'temp', 'weight', 'spo2', 'fbs', 'rbs'] as Array<keyof Vitals>).forEach((k) => {
-    if (updatedVitals[k] && updatedVitals[k] !== prevVitals[k]) vitalsUpdated++;
+    if (!prevVitals[k] && incomingVitals[k]) {
+      updatedVitals[k] = incomingVitals[k];
+      addedVitalsKeys[k] = incomingVitals[k];
+      vitalsUpdated++;
+    }
   });
 
-  // 3. Drug History (Encounter + Patient)
-  const mergedDrugHistory = mergeUniqueStrings(
-    freshEncounter.drug_history || freshPatient.drug_history,
-    data.drug_history,
-  );
-  const drugHistoryAdded =
-    mergedDrugHistory.length - ((freshEncounter.drug_history || freshPatient.drug_history)?.length || 0);
+  // 3. Drug History (fix [] truthy bug that wiped patient's prior drug_history!)
+  const encDh = freshEncounter.drug_history && freshEncounter.drug_history.length > 0 ? freshEncounter.drug_history : [];
+  const patDh = freshPatient.drug_history && freshPatient.drug_history.length > 0 ? freshPatient.drug_history : [];
+  const baseDrugHistory = mergeUniqueStrings(patDh, encDh);
+  const mergedDrugHistory = mergeUniqueStrings(baseDrugHistory, data.drug_history);
+  addedDrugHistory.push(...mergedDrugHistory.slice(baseDrugHistory.length));
+  const drugHistoryAdded = addedDrugHistory.length;
 
   // 4. Chronic Conditions, Allergies & History Notes (Patient)
-  const mergedChronic = mergeUniqueStrings(freshPatient.chronic_conditions, data.chronic_conditions);
-  const mergedAllergies = mergeUniqueStrings(freshPatient.allergies, data.allergies);
+  const baseChronic = freshPatient.chronic_conditions || [];
+  const mergedChronic = mergeUniqueStrings(baseChronic, data.chronic_conditions);
+  addedChronic.push(...mergedChronic.slice(baseChronic.length));
+  const baseAllergies = freshPatient.allergies || [];
+  const mergedAllergies = mergeUniqueStrings(baseAllergies, data.allergies);
+  addedAllergies.push(...mergedAllergies.slice(baseAllergies.length));
   const newHistoryText = (data.history_notes || []).map((n) => n.trim()).filter(Boolean).join('; ');
   const existingSurgical = freshPatient.medical_surgical_history || '';
   const updatedSurgicalHistory =
     newHistoryText && !existingSurgical.includes(newHistoryText)
       ? [existingSurgical, newHistoryText].filter(Boolean).join('; ')
       : existingSurgical;
+  if (updatedSurgicalHistory !== existingSurgical) addedSurgicalText = newHistoryText;
 
-  const historyAdded =
-    mergedChronic.length -
-    (freshPatient.chronic_conditions?.length || 0) +
-    (mergedAllergies.length - (freshPatient.allergies?.length || 0)) +
-    (updatedSurgicalHistory !== existingSurgical ? 1 : 0);
+  const historyAdded = addedChronic.length + addedAllergies.length + (addedSurgicalText ? 1 : 0);
 
   // 5. O/E Findings
   const newExam = (data.examination_findings || '').trim();
   const existingOe = freshEncounter.clinical_findings || '';
   const updatedOe =
-    newExam && !existingOe.includes(newExam) ? [existingOe, newExam].filter(Boolean).join('\n') : existingOe;
+    newExam && !/^(not specified|none|n\/a)$/i.test(newExam) && !existingOe.includes(newExam)
+      ? [existingOe, newExam].filter(Boolean).join('\n')
+      : existingOe;
+  if (updatedOe !== existingOe) addedOeText = newExam;
 
   // 6. Dx (Primary Diagnosis)
+  const baseDx = freshEncounter.diagnosis || [];
   const incomingDx = data.primary_diagnosis?.trim() ? [data.primary_diagnosis.trim()] : [];
-  const mergedDx = mergeUniqueStrings(freshEncounter.diagnosis, incomingDx);
-  const diagnosesAdded = mergedDx.length - (freshEncounter.diagnosis?.length || 0);
+  const mergedDx = mergeUniqueStrings(baseDx, incomingDx);
+  addedDx.push(...mergedDx.slice(baseDx.length));
+  const diagnosesAdded = addedDx.length;
 
   // 7. Advice & Follow-up
-  const mergedAdvice = mergeUniqueStrings(freshEncounter.advice, data.advice);
-  const adviceAdded = mergedAdvice.length - (freshEncounter.advice?.length || 0);
+  const baseAdvice = freshEncounter.advice || [];
+  const mergedAdvice = mergeUniqueStrings(baseAdvice, data.advice);
+  addedAdvice.push(...mergedAdvice.slice(baseAdvice.length));
+  const adviceAdded = addedAdvice.length;
   const updatedFollowUp = freshEncounter.follow_up_text || data.follow_up_text || null;
+  if (!freshEncounter.follow_up_text && data.follow_up_text) addedFollowUp = data.follow_up_text;
 
-  await db.patients.update(patientId, {
-    chronic_conditions: mergedChronic,
-    allergies: mergedAllergies,
-    drug_history: mergedDrugHistory,
-    medical_surgical_history: updatedSurgicalHistory,
-    updated_at: ts,
-    sync_status: 'pending',
-  });
-
-  await db.encounters.update(encounterId, {
-    chief_complaints: mergedComplaints,
-    vitals: updatedVitals,
-    drug_history: mergedDrugHistory,
-    clinical_findings: updatedOe,
-    diagnosis: mergedDx,
-    advice: mergedAdvice,
-    follow_up_text: updatedFollowUp,
-    updated_at: ts,
-    sync_status: 'pending',
-  });
-
-  // 8. Investigations / Lab Reports mentioned orally
-  const existingReportNames = new Set(existingReports.map((r) => r.test_name.toLowerCase().trim()));
+  // 8. Investigations / Lab Reports (dedupe by THIS encounter_id only, not full history!)
+  const existingReportNames = new Set(
+    existingReports.filter((r) => r.encounter_id === encounterId).map((r) => r.test_name.toLowerCase().trim()),
+  );
   const labsToInsert: InvestigationReport[] = [];
   for (const inv of data.investigations_mentioned || []) {
     const tName = (inv.test_name || '').trim();
@@ -189,7 +186,7 @@ export async function applyScribeToEncounter(
 
   // 9. Suggested Medicines matched against MedEx catalog
   const existingBrandKeys = new Set(
-    existingItems.map((m) => `${cleanBrandName(m.brand_name).toLowerCase()}|${(m.strength || '').toLowerCase()}`),
+    existingItems.map((m) => `${cleanBrandName(m.brand_name).toLowerCase()}|${(m.strength || '').toLowerCase()}|${normalizeDosageForm(m.dosage_form).toLowerCase()}`),
   );
   const rxToInsert: PrescriptionItem[] = [];
   for (const med of data.suggested_medicines || []) {
@@ -226,7 +223,7 @@ export async function applyScribeToEncounter(
       matchedStrength = matchedStrength || bestHit.strength;
     }
 
-    const dedupeKey = `${matchedBrand.toLowerCase()}|${matchedStrength.toLowerCase()}`;
+    const dedupeKey = `${matchedBrand.toLowerCase()}|${matchedStrength.toLowerCase()}|${matchedForm.toLowerCase()}`;
     if (existingBrandKeys.has(dedupeKey)) continue;
     existingBrandKeys.add(dedupeKey);
 
@@ -271,15 +268,73 @@ export async function applyScribeToEncounter(
       sync_status: 'pending',
     });
   }
-  if (rxToInsert.length > 0) {
-    await db.prescription_items.bulkPut(rxToInsert);
-  }
+  await db.transaction('rw', [db.patients, db.encounters, db.investigation_reports, db.prescription_items], async () => {
+    await db.patients.update(patientId, {
+      chronic_conditions: mergedChronic,
+      allergies: mergedAllergies,
+      drug_history: mergedDrugHistory,
+      medical_surgical_history: updatedSurgicalHistory,
+      updated_at: ts,
+      sync_status: 'pending',
+    });
+    await db.encounters.update(encounterId, {
+      chief_complaints: mergedComplaints,
+      vitals: updatedVitals,
+      drug_history: mergedDrugHistory,
+      clinical_findings: updatedOe,
+      diagnosis: mergedDx,
+      advice: mergedAdvice,
+      follow_up_text: updatedFollowUp,
+      updated_at: ts,
+      sync_status: 'pending',
+    });
+    if (labsToInsert.length > 0) await db.investigation_reports.bulkPut(labsToInsert);
+    if (rxToInsert.length > 0) await db.prescription_items.bulkPut(rxToInsert);
+  });
 
+  // Non-destructive atomic Undo: only removes values inserted by AI, preserving concurrent manual edits
   const undo = async () => {
-    await db.patients.put({ ...prevPatient, updated_at: new Date().toISOString(), sync_status: 'pending' });
-    await db.encounters.put({ ...prevEncounter, updated_at: new Date().toISOString(), sync_status: 'pending' });
-    if (insertedReportIds.length > 0) await db.investigation_reports.bulkDelete(insertedReportIds);
-    if (insertedRxIds.length > 0) await db.prescription_items.bulkDelete(insertedRxIds);
+    const strip = (arr: string[] | undefined, toRemove: string[]) => {
+      const rem = new Set(toRemove.map((s) => s.toLowerCase()));
+      return (arr || []).filter((x) => !rem.has(x.toLowerCase()));
+    };
+    const undoTs = new Date().toISOString();
+    await db.transaction('rw', [db.patients, db.encounters, db.investigation_reports, db.prescription_items], async () => {
+      const [curP, curE] = await Promise.all([db.patients.get(patientId), db.encounters.get(encounterId)]);
+      if (curP) {
+        const nextSurg = addedSurgicalText
+          ? (curP.medical_surgical_history || '').replace(`; ${addedSurgicalText}`, '').replace(addedSurgicalText, '').trim()
+          : curP.medical_surgical_history;
+        await db.patients.update(patientId, {
+          chronic_conditions: strip(curP.chronic_conditions, addedChronic),
+          allergies: strip(curP.allergies, addedAllergies),
+          drug_history: strip(curP.drug_history, addedDrugHistory),
+          medical_surgical_history: nextSurg,
+          updated_at: undoTs,
+          sync_status: 'pending',
+        });
+      }
+      if (curE) {
+        const nextVitals: Vitals = { ...curE.vitals };
+        (Object.keys(addedVitalsKeys) as Array<keyof Vitals>).forEach((k) => {
+          if (nextVitals[k] === addedVitalsKeys[k]) nextVitals[k] = '';
+        });
+        const nextOe = addedOeText ? (curE.clinical_findings || '').replace(`\n${addedOeText}`, '').replace(addedOeText, '').trim() : curE.clinical_findings;
+        await db.encounters.update(encounterId, {
+          chief_complaints: strip(curE.chief_complaints, addedComplaints),
+          vitals: nextVitals,
+          drug_history: strip(curE.drug_history, addedDrugHistory),
+          clinical_findings: nextOe,
+          diagnosis: strip(curE.diagnosis, addedDx),
+          advice: strip(curE.advice, addedAdvice),
+          follow_up_text: curE.follow_up_text === addedFollowUp ? null : curE.follow_up_text,
+          updated_at: undoTs,
+          sync_status: 'pending',
+        });
+      }
+      if (insertedReportIds.length > 0) await db.investigation_reports.bulkDelete(insertedReportIds);
+      if (insertedRxIds.length > 0) await db.prescription_items.bulkDelete(insertedRxIds);
+    });
   };
 
   return {

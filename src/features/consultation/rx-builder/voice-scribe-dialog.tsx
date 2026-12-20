@@ -64,7 +64,8 @@ export function VoiceScribeDialog({
 
   useEffect(() => {
     if (typeof navigator !== 'undefined' && !navigator.onLine) {
-      setShowOfflineText(true);
+      const t = setTimeout(() => setShowOfflineText(true), 0);
+      return () => clearTimeout(t);
     }
   }, []);
 

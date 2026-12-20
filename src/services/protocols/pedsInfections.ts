@@ -103,7 +103,7 @@ export const PEDS_INFECTIONS_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'নরমাল স্যালাইন ড্রপ দিয়ে নাক পরিষ্কার, পর্যাপ্ত বুকের দুধ ও পর্যবেক্ষণ।',
     medicines: [
       {
-        brand_name: 'Solina Nasal Drops',
+        brand_name: 'Nazosol',
         generic_name: 'Sodium Chloride 0.9% Nasal Drops',
         adult: { dosage_form: 'Drop', strength: '0.9%', schedule: '2 drops BD', meal_timing: 'Anytime', duration: '5 Days', special_instructions: 'নাক বন্ধ থাকলে।' },
         pediatric: { dosage_form: 'Drop', strength: '0.9%', schedule: '2 drops each nostril before feed', meal_timing: 'Anytime', duration: '5 Days', special_instructions: 'দুধ খাওয়ানোর আগে দুই নাকে ২ ফোঁটা দিয়ে নাক পরিষ্কার করুন।' },

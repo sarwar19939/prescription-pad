@@ -39,7 +39,7 @@ export const INFECTIONS_TROPICAL: DiseaseProtocolTemplate[] = [
         brand_name: 'Cef-3',
         generic_name: 'Cefixime',
         adult: { dosage_form: 'Cap', strength: '400 mg', schedule: '1+0+0', meal_timing: 'After Meal', duration: '10 Days', special_instructions: 'প্রতিদিন নির্দিষ্ট সময়ে ১টি।' },
-        pediatric: { dosage_form: 'Syr', strength: '100 mg/5 ml', schedule: '1+0+1', meal_timing: 'After Meal', duration: '10 Days', special_instructions: '৮ মিগ্রা/কেজি বিভক্ত মাত্রায়।', perKgDoseMg: 8, concentrationMgPerMl: 20 },
+        pediatric: { dosage_form: 'Syr', strength: '100 mg/5 ml', schedule: '1+0+1', meal_timing: 'After Meal', duration: '10 Days', special_instructions: '৮ মিগ্রা/কেজি/দিন দুই বিভক্ত মাত্রায় (৪ মিগ্রা/কেজি প্রতিবার)।', perKgDoseMg: 4, concentrationMgPerMl: 20 },
       },
       {
         brand_name: 'Zithrin',
@@ -62,9 +62,9 @@ export const INFECTIONS_TROPICAL: DiseaseProtocolTemplate[] = [
     descriptionBn: 'বসন্তের চুলকানি নিরাময় ও সেকেন্ডারি ইনফেকশন প্রতিরোধ।',
     medicines: [
       {
-        brand_name: 'A-Cal',
-        generic_name: 'Calamine Lotion',
-        adult: { dosage_form: 'Drop', strength: 'Standard', schedule: '1+1+1', meal_timing: 'Anytime', duration: '7-10 Days', special_instructions: 'গুটি বা চুলকানির স্থানে আলতো করে মেখে রাখুন।' },
+        brand_name: 'Calamine',
+        generic_name: 'Calamine + Zinc Oxide + Glycerine Lotion',
+        adult: { dosage_form: 'Lotion', strength: '15%+5%+5%', schedule: 'দিনে ২-৩ বার', meal_timing: 'Anytime', duration: '7-10 Days', special_instructions: 'গুটি বা চুলকানির স্থানে আলতো করে মেখে রাখুন (শুধু বাহ্যিক ব্যবহারের জন্য)।' },
       },
       {
         brand_name: 'Fenadin',

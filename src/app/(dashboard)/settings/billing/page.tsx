@@ -12,7 +12,7 @@ import { ArrowLeft, Check, Crown, Loader2, Sparkles, Zap } from 'lucide-react';
 
 import { db } from '@/db/localDb';
 import { getCurrentTenantId } from '@/services/auth';
-import { PLANS, switchSubscriptionPlan } from '@/services/subscriptionGate';
+import { PLANS } from '@/services/subscriptionGate';
 import type { SubscriptionPlan } from '@/types/schema';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -21,9 +21,9 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 export default function BillingPage() {
   const tenantId = getCurrentTenantId();
   const tenant = useLiveQuery(() => db.tenants.get(tenantId), [tenantId]);
-  const [upgrading, setUpgrading] = useState<SubscriptionPlan | null>(null);
+  const [upgrading] = useState<SubscriptionPlan | null>(null);
 
-  if (!tenant) {
+  if (tenant === undefined) {
     return (
       <div className="flex h-64 items-center justify-center">
         <Loader2 className="h-6 w-6 animate-spin text-neutral-400" />
@@ -31,16 +31,11 @@ export default function BillingPage() {
     );
   }
 
-  const currentPlan = tenant.subscription_plan || 'free';
+  const currentPlan: SubscriptionPlan = tenant?.subscription_plan || 'free';
 
   const handleSelectPlan = async (planKey: SubscriptionPlan) => {
     if (planKey === currentPlan) return;
-    setUpgrading(planKey);
-    try {
-      await switchSubscriptionPlan(tenant.id, planKey);
-    } finally {
-      setUpgrading(null);
-    }
+    alert('প্ল্যান আপগ্রেড বা পরিবর্তনের জন্য অনুগ্রহ করে অ্যাডমিনের সাথে যোগাযোগ করুন।');
   };
 
   return (

@@ -20,6 +20,7 @@ export interface RawMedexItem {
 }
 
 const BATCH_SIZE = 1000;
+const MEDEX_CATALOG_VERSION = 'v2-cleaned-forms';
 let seedingPromise: Promise<number> | null = null;
 
 export function isCustomMedicine(m: MedicineCatalog): boolean {
@@ -51,20 +52,12 @@ export async function importMedexIntoDexie(
   const ts = new Date().toISOString();
 
   if (replaceExisting) {
-    // Delete only synced MedEx records, PRESERVING any custom medicines created by the doctor!
+    // Delete only synced MedEx records FOR THIS TENANT, preserving custom doctor medicines & other tenants
     await db.medicine_catalog
       .where('tenant_id')
       .equals(tenantId)
       .filter((m) => !isCustomMedicine(m))
       .delete();
-
-    if (tenantId !== DEFAULT_TENANT_ID) {
-      await db.medicine_catalog
-        .where('tenant_id')
-        .equals(DEFAULT_TENANT_ID)
-        .filter((m) => !isCustomMedicine(m))
-        .delete();
-    }
   }
 
   let count = 0;
@@ -91,41 +84,35 @@ export async function importMedexIntoDexie(
     }
   }
 
+  if (typeof window !== 'undefined') {
+    localStorage.setItem(`medrecord_medex_version_${tenantId}`, MEDEX_CATALOG_VERSION);
+  }
   return count;
 }
 
 /**
- * Deduplicates the medicine catalog in Dexie IndexedDB.
- * Retains only one canonical copy per unique (brand_name, strength, dosage_form, manufacturer).
+ * Deduplicates the medicine catalog strictly within the active tenantId.
  * Custom medicines added by doctors are prioritized and NEVER lost.
  */
 export async function deduplicateMedicineCatalog(
   tenantId: string,
   onProgress?: (processed: number, removed: number) => void,
 ): Promise<{ removed: number; remaining: number }> {
-  const allMeds = await db.medicine_catalog.toArray();
+  const allMeds = await db.medicine_catalog.where('tenant_id').equals(tenantId).toArray();
   if (allMeds.length === 0) {
     return { removed: 0, remaining: 0 };
   }
 
-  // Sorting priority:
-  // 1. Doctor's custom-added medicines ALWAYS come first!
-  // 2. Active tenant's records come next.
-  // 3. Duplicate or legacy tenant records come last.
   allMeds.sort((a, b) => {
     const aCustom = isCustomMedicine(a);
     const bCustom = isCustomMedicine(b);
     if (aCustom && !bCustom) return -1;
     if (!aCustom && bCustom) return 1;
-
-    if (a.tenant_id === tenantId && b.tenant_id !== tenantId) return -1;
-    if (b.tenant_id === tenantId && a.tenant_id !== tenantId) return 1;
     return 0;
   });
 
   const seen = new Set<string>();
   const duplicateIds: string[] = [];
-  const needTenantUpdate: MedicineCatalog[] = [];
 
   for (const m of allMeds) {
     const brand = (m.brand_name || '').trim().toLowerCase();
@@ -135,22 +122,14 @@ export async function deduplicateMedicineCatalog(
     const key = `${brand}|${strength}|${form}|${mfg}`;
 
     if (seen.has(key)) {
-      // Never delete a custom doctor medicine if a duplicate exists; only delete the non-custom copy
       if (!isCustomMedicine(m)) {
         duplicateIds.push(m.id);
       }
     } else {
       seen.add(key);
-      if (m.tenant_id !== tenantId && !isCustomMedicine(m)) {
-        needTenantUpdate.push({
-          ...m,
-          tenant_id: tenantId,
-        });
-      }
     }
   }
 
-  // Delete duplicate records in chunks
   const CHUNK_SIZE = 5000;
   for (let i = 0; i < duplicateIds.length; i += CHUNK_SIZE) {
     const chunk = duplicateIds.slice(i, i + CHUNK_SIZE);
@@ -160,36 +139,27 @@ export async function deduplicateMedicineCatalog(
     }
   }
 
-  // Re-assign remaining records to active tenant in chunks
-  if (needTenantUpdate.length > 0) {
-    for (let i = 0; i < needTenantUpdate.length; i += CHUNK_SIZE) {
-      const chunk = needTenantUpdate.slice(i, i + CHUNK_SIZE);
-      await db.medicine_catalog.bulkPut(chunk);
-    }
-  }
-
-  const remaining = await db.medicine_catalog.count();
+  const remaining = await db.medicine_catalog.where('tenant_id').equals(tenantId).count();
   return { removed: duplicateIds.length, remaining };
 }
 
 /**
- * Ensures MedEx Bangladesh dataset is populated in the background on startup.
- * Automatically deduplicates if bloated by duplicate uploads (> 30,000 items) or seeds if empty.
+ * Ensures MedEx Bangladesh dataset is populated & updated for this tenant.
  */
 export async function ensureMedexSeeded(tenantId: string): Promise<number> {
-  const totalInDb = await db.medicine_catalog.count();
+  const tenantCount = await db.medicine_catalog.where('tenant_id').equals(tenantId).count();
+  const verKey = `medrecord_medex_version_${tenantId}`;
+  const currentVer = typeof window !== 'undefined' ? localStorage.getItem(verKey) : MEDEX_CATALOG_VERSION;
 
-  // If duplicate batch uploads occurred (> 30,000 records), auto-deduplicate
-  if (totalInDb > 30000) {
-    console.info(`[MedEx] Detected duplicate uploaded batches (${totalInDb} records). Auto-deduplicating...`);
-    const { removed, remaining } = await deduplicateMedicineCatalog(tenantId);
-    console.info(`[MedEx] Deduplication complete: removed ${removed} duplicates, ${remaining} remaining.`);
+  if (tenantCount > 30000) {
+    const { remaining } = await deduplicateMedicineCatalog(tenantId);
+    if (currentVer !== MEDEX_CATALOG_VERSION) {
+      return importMedexIntoDexie(tenantId, undefined, true);
+    }
     return remaining;
   }
 
-  const tenantCount = await db.medicine_catalog.where('tenant_id').equals(tenantId).count();
-  if (tenantCount >= 23000) return tenantCount;
-
+  if (tenantCount >= 23000 && currentVer === MEDEX_CATALOG_VERSION) return tenantCount;
   if (seedingPromise) return seedingPromise;
 
   seedingPromise = (async () => {

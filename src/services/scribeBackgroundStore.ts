@@ -8,7 +8,9 @@ import { applyScribeToEncounter } from './scribeAutoApplyService';
 import type { ScribeBackgroundJob } from './aiAudioScribeTypes';
 
 const jobs = new Map<string, ScribeBackgroundJob>();
+const runTokens = new Map<string, number>();
 const listeners = new Set<() => void>();
+let seq = 0;
 
 function notify() {
   listeners.forEach((fn) => fn());
@@ -24,6 +26,7 @@ export function getScribeJob(encounterId: string): ScribeBackgroundJob | undefin
 }
 
 export function dismissScribeJob(encounterId: string): void {
+  runTokens.set(encounterId, ++seq); // Cancel stale in-flight write
   const existing = jobs.get(encounterId);
   if (existing?.audioUrl) {
     try {
@@ -46,6 +49,9 @@ export function startBackgroundAudioExtraction(params: {
   const { encounterId, patientId, patientContext, audioBlob, audioFilename, durationLabel, fallbackTranscript } =
     params;
 
+  const token = ++seq;
+  runTokens.set(encounterId, token);
+
   const previous = jobs.get(encounterId);
   if (previous?.audioUrl) {
     try {
@@ -66,7 +72,9 @@ export function startBackgroundAudioExtraction(params: {
   void (async () => {
     try {
       const result = await processAudioConsultation(audioBlob, fallbackTranscript, patientContext);
+      if (runTokens.get(encounterId) !== token) return;
       const { summary, undo } = await applyScribeToEncounter(encounterId, patientId, result);
+      if (runTokens.get(encounterId) !== token) return;
       jobs.set(encounterId, {
         encounterId,
         status: 'done',
@@ -76,9 +84,9 @@ export function startBackgroundAudioExtraction(params: {
         result,
         summary,
         undo,
-        retry: () => startBackgroundAudioExtraction(params),
       });
     } catch (err) {
+      if (runTokens.get(encounterId) !== token) return;
       jobs.set(encounterId, {
         encounterId,
         status: 'error',
@@ -89,7 +97,7 @@ export function startBackgroundAudioExtraction(params: {
         retry: () => startBackgroundAudioExtraction(params),
       });
     } finally {
-      notify();
+      if (runTokens.get(encounterId) === token) notify();
     }
   })();
 }

@@ -1,9 +1,9 @@
 /**
  * MedRecord — Offline-First Database Backup & Disaster Recovery.
  *
- * Provides single-click offline JSON export and schema-validated restore for IndexedDB.
- * Enforces strict multi-tenant isolation: only the active doctor's records are exported
- * or restored to prevent data leakage.
+ * - Includes ALL 7 tables (including prescription_templates).
+ * - Strips plaintext cloud AI API keys on export & prevents plan escalation on restore.
+ * - Strictly tenant-scoped; marks restored records `sync_status: 'pending'` so they sync cleanly.
  */
 import { format } from 'date-fns';
 import { db, TABLE_NAMES } from '@/db/localDb';
@@ -14,6 +14,7 @@ import type {
   MedicineCatalog,
   Patient,
   PrescriptionItem,
+  PrescriptionTemplate,
   Tenant,
 } from '@/types/schema';
 
@@ -29,14 +30,16 @@ export interface DatabaseBackupPayload {
     prescription_items: number;
     investigation_reports: number;
     medicine_catalog: number;
+    prescription_templates: number;
   };
   data: {
-    tenants: Tenant[];
+    tenants: Array<Omit<Tenant, 'ai_api_key' | 'nvidia_api_key'>>;
     patients: Patient[];
     encounters: Encounter[];
     prescription_items: PrescriptionItem[];
     investigation_reports: Array<Omit<InvestigationReport, 'local_file_blob'>>;
     medicine_catalog: MedicineCatalog[];
+    prescription_templates: PrescriptionTemplate[];
   };
 }
 
@@ -46,32 +49,38 @@ export interface RestoreResult {
   error?: string;
 }
 
-/**
- * Dumps all clinic records for the ACTIVE TENANT from IndexedDB and triggers a .json download.
- */
 export async function exportDatabaseBackup(): Promise<string> {
   const tenantId = getCurrentTenantId();
   const dateStr = format(new Date(), 'yyyy-MM-dd');
   const filename = `clinic-backup-${dateStr}.json`;
 
-  const [tenants, patients, encounters, prescription_items, reportsRaw, medicine_catalog] =
+  const [tenantsRaw, patients, encounters, prescription_items, reportsRaw, medicine_catalog, prescription_templates] =
     await Promise.all([
-      db.tenants.where('id').equals(tenantId).or('tenant_id').equals(tenantId).toArray(),
+      db.tenants.where('id').equals(tenantId).toArray(),
       db.patients.where('tenant_id').equals(tenantId).toArray(),
       db.encounters.where('tenant_id').equals(tenantId).toArray(),
       db.prescription_items.where('tenant_id').equals(tenantId).toArray(),
       db.investigation_reports.where('tenant_id').equals(tenantId).toArray(),
       db.medicine_catalog.where('tenant_id').equals(tenantId).toArray(),
+      db.prescription_templates.where('tenant_id').equals(tenantId).toArray(),
     ]);
 
-  // Strip non-serializable Blobs for clean JSON portability
+  // Never export plaintext cloud API keys into portable JSON backups
+  const tenants = tenantsRaw.map((t) => {
+    const clean = { ...t };
+    delete clean.ai_api_key;
+    delete clean.nvidia_api_key;
+    return clean;
+  });
+
   const investigation_reports = reportsRaw.map((r) => {
-    const { local_file_blob, ...rest } = r;
-    return rest;
+    const clean = { ...r };
+    delete clean.local_file_blob;
+    return clean;
   });
 
   const payload: DatabaseBackupPayload = {
-    version: 1,
+    version: 2,
     appName: 'MedRecord',
     exportDate: new Date().toISOString(),
     tenantId,
@@ -82,6 +91,7 @@ export async function exportDatabaseBackup(): Promise<string> {
       prescription_items: prescription_items.length,
       investigation_reports: investigation_reports.length,
       medicine_catalog: medicine_catalog.length,
+      prescription_templates: prescription_templates.length,
     },
     data: {
       tenants,
@@ -90,14 +100,12 @@ export async function exportDatabaseBackup(): Promise<string> {
       prescription_items,
       investigation_reports,
       medicine_catalog,
+      prescription_templates,
     },
   };
 
-  const jsonBlob = new Blob([JSON.stringify(payload, null, 2)], {
-    type: 'application/json',
-  });
+  const jsonBlob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
   const url = URL.createObjectURL(jsonBlob);
-
   const anchor = document.createElement('a');
   anchor.href = url;
   anchor.download = filename;
@@ -105,111 +113,81 @@ export async function exportDatabaseBackup(): Promise<string> {
   anchor.click();
   document.body.removeChild(anchor);
   URL.revokeObjectURL(url);
-
   return filename;
 }
 
-/**
- * Validates and restores clinic records from an uploaded JSON backup file.
- * Safely scopes restored records to the current active tenant.
- */
 export async function restoreDatabaseFromJSON(jsonText: string): Promise<RestoreResult> {
   const currentTenantId = getCurrentTenantId();
-  let parsed: any;
+  let parsed: unknown;
   try {
     parsed = JSON.parse(jsonText);
   } catch {
+    return { success: false, restoredCounts: {}, error: 'Invalid JSON file: file content could not be parsed.' };
+  }
+
+  const body = parsed as Partial<DatabaseBackupPayload>;
+  if (!body || body.appName !== 'MedRecord' || !body.data || typeof body.data !== 'object') {
+    return { success: false, restoredCounts: {}, error: 'Invalid backup file: missing MedRecord schema signature.' };
+  }
+
+  if (body.tenantId && body.tenantId !== currentTenantId) {
     return {
       success: false,
       restoredCounts: {},
-      error: 'Invalid JSON file: file content could not be parsed.',
+      error: 'এই ব্যাকআপ ফাইলটি অন্য একটি ক্লিনিক অ্যাকাউন্টের। ক্রস-অ্যাকাউন্ট ডাটা ওভাররাইট প্রতিরোধে রিস্টোর বাতিল করা হয়েছে।',
     };
   }
 
-  if (!parsed || parsed.appName !== 'MedRecord' || !parsed.data) {
-    return {
-      success: false,
-      restoredCounts: {},
-      error: 'Invalid backup file: missing MedRecord schema signature.',
-    };
-  }
-
-  const { data } = parsed as DatabaseBackupPayload;
+  const { data } = body;
   const restoredCounts: Record<string, number> = {};
+  const ts = new Date().toISOString();
+
+  const scopeRows = <T extends { id?: string }>(rows: T[] | undefined): Array<T & { tenant_id: string; updated_at: string; sync_status: 'pending' }> =>
+    Array.isArray(rows)
+      ? rows
+          .filter((r) => r && typeof r.id === 'string' && r.id.length > 0)
+          .map((r) => ({ ...r, tenant_id: currentTenantId, updated_at: ts, sync_status: 'pending' as const }))
+      : [];
 
   try {
     await db.transaction('rw', TABLE_NAMES.map((t) => db[t]), async () => {
-      // 1. Tenants (update current tenant details if matching)
       if (Array.isArray(data.tenants) && data.tenants.length > 0) {
-        const scopedTenants = data.tenants.map((t) => ({
-          ...t,
+        const existing = await db.tenants.get(currentTenantId);
+        const incoming = data.tenants[0] as Tenant;
+        await db.tenants.put({
+          ...incoming,
           id: currentTenantId,
           tenant_id: currentTenantId,
-        }));
-        await db.tenants.bulkPut(scopedTenants);
-        restoredCounts.tenants = scopedTenants.length;
+          subscription_plan: existing?.subscription_plan || 'free',
+          ai_api_key: existing?.ai_api_key,
+          nvidia_api_key: existing?.nvidia_api_key,
+          updated_at: ts,
+          sync_status: 'pending',
+        });
+        restoredCounts.tenants = 1;
       }
 
-      // 2. Patients (ensure tenant_id belongs to current session)
-      if (Array.isArray(data.patients) && data.patients.length > 0) {
-        const scopedPatients = data.patients.map((p) => ({
-          ...p,
-          tenant_id: currentTenantId,
-        }));
-        await db.patients.bulkPut(scopedPatients);
-        restoredCounts.patients = scopedPatients.length;
-      }
+      const patients = scopeRows(data.patients);
+      if (patients.length > 0) { await db.patients.bulkPut(patients as Patient[]); restoredCounts.patients = patients.length; }
 
-      // 3. Encounters
-      if (Array.isArray(data.encounters) && data.encounters.length > 0) {
-        const scopedEncounters = data.encounters.map((e) => ({
-          ...e,
-          tenant_id: currentTenantId,
-        }));
-        await db.encounters.bulkPut(scopedEncounters);
-        restoredCounts.encounters = scopedEncounters.length;
-      }
+      const encounters = scopeRows(data.encounters);
+      if (encounters.length > 0) { await db.encounters.bulkPut(encounters as Encounter[]); restoredCounts.encounters = encounters.length; }
 
-      // 4. Prescription Items
-      if (Array.isArray(data.prescription_items) && data.prescription_items.length > 0) {
-        const scopedRx = data.prescription_items.map((r) => ({
-          ...r,
-          tenant_id: currentTenantId,
-        }));
-        await db.prescription_items.bulkPut(scopedRx);
-        restoredCounts.prescription_items = scopedRx.length;
-      }
+      const rx = scopeRows(data.prescription_items);
+      if (rx.length > 0) { await db.prescription_items.bulkPut(rx as PrescriptionItem[]); restoredCounts.prescription_items = rx.length; }
 
-      // 5. Investigation Reports
-      if (Array.isArray(data.investigation_reports) && data.investigation_reports.length > 0) {
-        const scopedReports = data.investigation_reports.map((r) => ({
-          ...r,
-          tenant_id: currentTenantId,
-        }));
-        await db.investigation_reports.bulkPut(scopedReports);
-        restoredCounts.investigation_reports = scopedReports.length;
-      }
+      const reports = scopeRows(data.investigation_reports);
+      if (reports.length > 0) { await db.investigation_reports.bulkPut(reports as InvestigationReport[]); restoredCounts.investigation_reports = reports.length; }
 
-      // 6. Medicine Catalog
-      if (Array.isArray(data.medicine_catalog) && data.medicine_catalog.length > 0) {
-        const scopedMeds = data.medicine_catalog.map((m) => ({
-          ...m,
-          tenant_id: currentTenantId,
-        }));
-        await db.medicine_catalog.bulkPut(scopedMeds);
-        restoredCounts.medicine_catalog = scopedMeds.length;
-      }
+      const meds = scopeRows(data.medicine_catalog);
+      if (meds.length > 0) { await db.medicine_catalog.bulkPut(meds as MedicineCatalog[]); restoredCounts.medicine_catalog = meds.length; }
+
+      const templates = scopeRows(data.prescription_templates);
+      if (templates.length > 0) { await db.prescription_templates.bulkPut(templates as PrescriptionTemplate[]); restoredCounts.prescription_templates = templates.length; }
     });
 
-    return {
-      success: true,
-      restoredCounts,
-    };
+    return { success: true, restoredCounts };
   } catch (err) {
-    return {
-      success: false,
-      restoredCounts,
-      error: err instanceof Error ? err.message : String(err),
-    };
+    return { success: false, restoredCounts, error: err instanceof Error ? err.message : String(err) };
   }
 }

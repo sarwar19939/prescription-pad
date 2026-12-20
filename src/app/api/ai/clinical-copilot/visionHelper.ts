@@ -41,75 +41,88 @@ Return STRICT JSON:
   "safety_warnings": string[]
 }`;
 
-export async function callGeminiImageAnalysis(apiKey: string, payload: any, geminiModel: string) {
+const DEPRECATED_MODELS = new Set(['gemini-2.5-flash', 'gemini-2.5-flash-lite']);
+
+export async function callGeminiImageAnalysis(
+  apiKeyOrKeys: string | string[],
+  payload: { image?: string; mimeType?: string; clinicalNotes?: string; fileName?: string; patientContext?: { age?: number; gender?: string } },
+  geminiModel: string,
+) {
   const cleanBase64 = (payload.image || '').replace(/^data:[^;]+;base64,/, '');
   const mimeType = payload.mimeType || 'image/jpeg';
 
   const promptText = `Patient Clinical Notes: ${payload.clinicalNotes || 'Clinical/diagnostic image'}.
 File Name / Hint: ${payload.fileName || 'Uploaded image'}.
-Patient Context: Age ${payload.patientContext?.age || 'Adult'}, Gender ${payload.patientContext?.gender || 'Unknown'}.
+Patient Context: Age ${payload.patientContext?.age ?? 'Adult'}, Gender ${payload.patientContext?.gender || 'Unknown'}.
 Perform detailed morphological / diagnostic analysis with top Bangladesh pharmaceutical brands (Square, Incepta, Beximco) if treatment is indicated.`;
 
-  const modelCandidates = Array.from(new Set([geminiModel, 'gemini-flash-lite-latest', 'gemini-flash-latest', 'gemini-pro-latest'])).filter(Boolean);
+  const modelCandidates = Array.from(
+    new Set(['gemini-helium', geminiModel, 'gemini-3.1-flash-lite', 'gemini-flash-lite-latest']),
+  ).filter((m) => Boolean(m) && !DEPRECATED_MODELS.has(m));
+  const keys = Array.from(
+    new Set((Array.isArray(apiKeyOrKeys) ? apiKeyOrKeys : [apiKeyOrKeys]).map((k) => (k || '').trim()).filter(Boolean)),
+  );
+  const deadline = Date.now() + 45000;
   let lastError: Error | null = null;
 
-  for (const model of modelCandidates) {
-    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 16000);
-    try {
-      const res = await fetch(url, {
-        method: 'POST',
-        signal: controller.signal,
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          contents: [
-            {
-              role: 'user',
-              parts: [
-                { inlineData: { mimeType, data: cleanBase64 } },
-                { text: promptText },
-              ],
-            },
-          ],
-          systemInstruction: { parts: [{ text: MULTIMODAL_VISION_SYSTEM_INSTRUCTION }] },
-          generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
-        }),
-      });
-      if (!res.ok) {
-        const errText = await res.text();
-        // If quota exceeded or model not found, continue to next candidate model
-        if (res.status === 429 || res.status === 404) {
-          lastError = new Error(`Gemini Vision model ${model} returned ${res.status}: ${errText}`);
+  for (const apiKey of keys) {
+    for (let i = 0; i < modelCandidates.length; i++) {
+      const remaining = deadline - Date.now();
+      if (remaining < 3000) break;
+      const model = modelCandidates[i];
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), Math.min(i === 0 ? 22000 : 12000, remaining));
+      try {
+        const res = await fetch(url, {
+          method: 'POST',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
+          body: JSON.stringify({
+            contents: [{ role: 'user', parts: [{ inlineData: { mimeType, data: cleanBase64 } }, { text: promptText }] }],
+            systemInstruction: { parts: [{ text: MULTIMODAL_VISION_SYSTEM_INSTRUCTION }] },
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.2 },
+          }),
+        });
+        if (!res.ok) {
+          const errText = await res.text();
+          lastError = new Error(`Gemini Vision (${model}) returned ${res.status}: ${errText.slice(0, 200)}`);
+          if (res.status === 400 || res.status === 401 || res.status === 403) break;
           continue;
         }
-        throw new Error(`Gemini Vision API returned ${res.status}: ${errText}`);
+        const json = await res.json();
+        const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!text) {
+          lastError = new Error(`Empty response from Gemini Vision (${model})`);
+          continue;
+        }
+        const match = text.match(/```(?:json)?\s*([\s\S]*?)```/i);
+        return JSON.parse(match ? match[1].trim() : text.trim());
+      } catch (err) {
+        lastError = err instanceof Error ? err : new Error(String(err));
+      } finally {
+        clearTimeout(timer);
       }
-      const json = await res.json();
-      const text = json.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!text) throw new Error('Empty response from Gemini Vision API');
-      return { ...JSON.parse(text), _model_used: model };
-    } catch (err) {
-      lastError = err instanceof Error ? err : new Error(String(err));
-    } finally {
-      clearTimeout(timer);
     }
   }
 
-  throw lastError || new Error('All Gemini Vision models failed or exceeded quota');
+  throw lastError || new Error('All Gemini Vision models failed');
 }
 
-export async function callNvidiaImageAnalysis(apiKey: string, payload: any) {
+export async function callNvidiaImageAnalysis(
+  apiKey: string,
+  payload: { image?: string; mimeType?: string; clinicalNotes?: string; fileName?: string; patientContext?: { age?: number } },
+) {
   const cleanBase64 = (payload.image || '').replace(/^data:[^;]+;base64,/, '');
   const mimeType = payload.mimeType || 'image/jpeg';
   const dataUrl = `data:${mimeType};base64,${cleanBase64}`;
 
   const prompt = `Inspect this clinical image (ECG tracing, Radiology, or Skin lesion).
-Notes: ${payload.clinicalNotes || 'Clinical presentation'}. Hint: ${payload.fileName || 'Uploaded file'}. Age: ${payload.patientContext?.age || 'Adult'}.
+Notes: ${payload.clinicalNotes || 'Clinical presentation'}. Hint: ${payload.fileName || 'Uploaded file'}. Age: ${payload.patientContext?.age ?? 'Adult'}.
 Identify the exact condition accurately without default assumptions. Return STRICT JSON conforming to the schema.`;
 
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
+  const timer = setTimeout(() => controller.abort(), 14000);
   try {
     const res = await fetch(NVIDIA_BASE_URL, {
       method: 'POST',
@@ -134,7 +147,7 @@ Identify the exact condition accurately without default assumptions. Return STRI
         max_tokens: 2000,
       }),
     });
-    if (!res.ok) throw new Error(`NVIDIA Vision returned ${res.status}: ${await res.text()}`);
+    if (!res.ok) throw new Error(`NVIDIA Vision returned ${res.status}`);
     const json = await res.json();
     const raw = json.choices?.[0]?.message?.content?.trim() || '';
     const match = raw.match(/```(?:json)?\s*([\s\S]*?)```/i);

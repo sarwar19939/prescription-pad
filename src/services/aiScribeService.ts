@@ -7,6 +7,7 @@
  */
 import type { Vitals } from '@/types/schema';
 import { getActiveTenantAiConfig } from './auth';
+import { getAiRequestHeaders } from './aiAuthHeader';
 import type { ScribeExtractionResult } from './aiAudioScribeTypes';
 
 export * from './aiAudioScribeTypes';
@@ -24,93 +25,88 @@ export function extractVitalsFromSpokenText(rawText: string): Partial<Vitals> {
   const vitals: Partial<Vitals> = {};
 
   // 1. Blood Pressure (e.g., BP 120/80, বিপি ১২০ বাই ৮০, প্রেসার 130-85)
-  const bpMatch = text.match(/(?:bp|বিপি|প্রেসার|ব্লাড\s*প্রেসার)[:\s]*(\d{2,3})[\s\/\-byবাই]+(\d{2,3})/i);
+  const bpMatch = text.match(/(?:bp|বিপি|প্রেসার|ব্লাড\s*প্রেসার)[:\s]*(\d{2,3})(?:\s*[\/\-]\s*|\s+(?:by|বাই)\s+)(\d{2,3})/i);
   if (bpMatch) {
-    vitals.bp = `${bpMatch[1]}/${bpMatch[2]}`;
+    const s = parseInt(bpMatch[1], 10);
+    const d = parseInt(bpMatch[2], 10);
+    if (s >= 60 && s <= 260 && d >= 30 && d <= 160) {
+      vitals.bp = `${s}/${d}`;
+    }
   }
 
   // 2. Pulse (e.g., পালস ৭২, pulse 76)
   const pulseMatch = text.match(/(?:pulse|পালস|নাড়ি)[:\s]*(\d{2,3})/i);
   if (pulseMatch) {
-    vitals.pulse = `${pulseMatch[1]} bpm`;
+    const p = parseInt(pulseMatch[1], 10);
+    if (p >= 30 && p <= 240) vitals.pulse = `${p} bpm`;
   }
 
-  // 3. Temperature (e.g., টেম্প ১০১, জ্বর ১০২, temp 100.5)
-  const tempMatch = text.match(/(?:temp|টেম্প|জ্বর|তাপমাত্রা)[:\s]*(\d{2,3}(?:\.\d+)?)/i);
+  // 3. Temperature — NEVER match "জ্বর ৩ দিন" as 3°C! Require physiological range or explicit unit.
+  const tempMatch = text.match(/(?:temp|temperature|টেম্প|তাপমাত্রা)[:\s]*(\d{2,3}(?:\.\d+)?)\s*(°?[fc]|ডিগ্রি|fahrenheit|celsius)?/i)
+    || text.match(/(?:জ্বর|fever)[:\s]*(?:আছে|ছিল|হচ্ছে)?\s*(9[5-9](?:\.\d+)?|10[0-8](?:\.\d+)?|3[5-9](?:\.\d+)?|4[0-2](?:\.\d+)?)\s*(°?[fc]|ডিগ্রি)?/i);
   if (tempMatch) {
     const val = parseFloat(tempMatch[1]);
-    vitals.temp = val < 45 ? `${Math.round((val * 9) / 5 + 32)}°F` : `${val}°F`;
+    const unit = (tempMatch[2] || '').toLowerCase();
+    if (unit.startsWith('c') || (val >= 35 && val <= 42.5)) {
+      vitals.temp = `${Math.round((val * 9) / 5 + 32)}°F`;
+    } else if (val >= 95 && val <= 108) {
+      vitals.temp = `${val}°F`;
+    }
   }
 
   // 4. Weight (e.g., ওজন ৬৫ কেজি, weight 70 kg, ওজন ৬০)
-  const wtMatch = text.match(/(?:weight|ওজন|wt)[:\s]*(\d{2,3}(?:\.\d+)?)\s*(?:kg|কেজি)?/i);
+  const wtMatch = text.match(/(?:weight|ওজন|wt)[:\s]*(\d{1,3}(?:\.\d+)?)\s*(?:kg|কেজি)/i);
   if (wtMatch) {
-    vitals.weight = `${wtMatch[1]} kg`;
+    const wt = parseFloat(wtMatch[1]);
+    if (wt >= 1 && wt <= 250) vitals.weight = `${wt} kg`;
   }
 
   // 5. SpO2 (e.g., অক্সিজেন ৯৮, saturation 97%, spo2 98)
   const spo2Match = text.match(/(?:spo2|অক্সিজেন|স্যাচুরেশন|saturation)[:\s]*(\d{2,3})/i);
   if (spo2Match) {
-    vitals.spo2 = `${spo2Match[1]}%`;
+    const o2 = parseInt(spo2Match[1], 10);
+    if (o2 >= 50 && o2 <= 100) vitals.spo2 = `${o2}%`;
   }
 
   return vitals;
 }
 
+function hasPositiveTerm(text: string, terms: string[]): boolean {
+  return terms.some((term) => {
+    const idx = text.indexOf(term);
+    if (idx === -1) return false;
+    const before = text.slice(Math.max(0, idx - 14), idx);
+    const after = text.slice(idx + term.length, idx + term.length + 14);
+    if (/\b(no|not|without|denies)\s*$/i.test(before) || /^\s*(নেই|নাই|না|ছাড়া|absent|nil)/i.test(after)) {
+      return false;
+    }
+    return true;
+  });
+}
+
 /**
- * Instant local heuristic parser for common complaints spoken in Bengali or English.
+ * Instant local heuristic parser for common complaints spoken in Bengali or English (negation-safe).
  */
 export function extractComplaintsFromSpokenText(rawText: string): string[] {
   const text = rawText.toLowerCase();
   const complaints: string[] = [];
 
-  if (text.includes('জ্বর') || text.includes('fever') || text.includes('গা গরম')) {
-    complaints.push('Fever');
-  }
-  if (text.includes('কাশি') || text.includes('cough') || text.includes('কফ')) {
-    complaints.push('Cough');
-  }
-  if (text.includes('সর্দি') || text.includes('cold') || text.includes('নাক দিয়ে পানি') || text.includes('নাক বন্ধ')) {
-    complaints.push('Runny nose / Coryza');
-  }
-  if (text.includes('গলা ব্যথা') || text.includes('গলা খুসখুস') || text.includes('sore throat') || text.includes('গলা জ্বল')) {
-    complaints.push('Sore throat');
-  }
-  if (text.includes('বুক জ্বালা') || text.includes('গ্যাস') || text.includes('অ্যাসিডিটি') || text.includes('ঢেকুর') || text.includes('heartburn') || text.includes('acidity')) {
-    complaints.push('Epigastric burning / Dyspepsia');
-  }
-  if (text.includes('পেট ব্যথা') || text.includes('পেটে ব্যথা') || text.includes('abdominal pain') || text.includes('তলপেটে ব্যথা')) {
-    complaints.push('Abdominal pain');
-  }
-  if (text.includes('বমি ভাব') || text.includes('বমি বমি') || text.includes('nausea')) {
-    complaints.push('Nausea');
-  } else if (text.includes('বমি') || text.includes('vomiting')) {
-    complaints.push('Vomiting');
-  }
-  if (text.includes('পাতলা পায়খানা') || text.includes('ডায়রিয়া') || text.includes('লুজ মোশন') || text.includes('diarrhea')) {
-    complaints.push('Loose watery stool (Diarrhea)');
-  }
-  if (text.includes('মাথা ব্যথা') || text.includes('headache') || text.includes('মাথা ধরে')) {
-    complaints.push('Headache');
-  }
-  if (text.includes('শ্বাসকষ্ট') || text.includes('দম বন্ধ') || text.includes('shortness of breath') || text.includes('হাঁপানী')) {
-    complaints.push('Shortness of breath (Dyspnea)');
-  }
-  if (text.includes('গা-হাত-পা ব্যথা') || text.includes('শরীর ব্যথা') || text.includes('গা ব্যথা') || text.includes('body ache') || text.includes('myalgia')) {
-    complaints.push('Generalized body ache / Myalgia');
-  }
-  if (text.includes('দুর্বলতা') || text.includes('ক্লান্তি') || text.includes('weakness') || text.includes('fatigue')) {
-    complaints.push('Generalized weakness');
-  }
-  if (text.includes('অরুচি') || text.includes('ক্ষুধামন্দা') || text.includes('খাবার খেতে ইচ্ছা করে না') || text.includes('appetite')) {
-    complaints.push('Loss of appetite (Anorexia)');
-  }
-  if (text.includes('কোমর ব্যথা') || text.includes('back pain')) {
-    complaints.push('Lower back pain');
-  }
-  if (text.includes('চুলকানি') || text.includes('rash') || text.includes('itching') || text.includes('এলার্জি')) {
-    complaints.push('Skin itching / Rash');
-  }
+  if (hasPositiveTerm(text, ['জ্বর', 'fever', 'গা গরম'])) complaints.push('Fever');
+  if (hasPositiveTerm(text, ['কাশি', 'cough'])) complaints.push('Cough');
+  if (hasPositiveTerm(text, ['সর্দি', 'cold', 'নাক দিয়ে পানি', 'নাক বন্ধ'])) complaints.push('Runny nose / Coryza');
+  if (hasPositiveTerm(text, ['গলা ব্যথা', 'গলা খুসখুস', 'sore throat'])) complaints.push('Sore throat');
+  if (hasPositiveTerm(text, ['বুক জ্বালা', 'গ্যাস', 'অ্যাসিডিটি', 'ঢেকুর', 'heartburn', 'acidity'])) complaints.push('Epigastric burning / Dyspepsia');
+  if (hasPositiveTerm(text, ['পেট ব্যথা', 'পেটে ব্যথা', 'abdominal pain', 'তলপেটে ব্যথা'])) complaints.push('Abdominal pain');
+  if (hasPositiveTerm(text, ['বমি ভাব', 'বমি বমি', 'nausea'])) complaints.push('Nausea');
+  else if (hasPositiveTerm(text, ['বমি', 'vomiting'])) complaints.push('Vomiting');
+  if (hasPositiveTerm(text, ['পাতলা পায়খানা', 'ডায়রিয়া', 'লুজ মোশন', 'diarrhea'])) complaints.push('Loose watery stool (Diarrhea)');
+  if (hasPositiveTerm(text, ['মাথা ব্যথা', 'headache'])) complaints.push('Headache');
+  if (hasPositiveTerm(text, ['শ্বাসকষ্ট', 'দম বন্ধ', 'shortness of breath'])) complaints.push('Shortness of breath (Dyspnea)');
+  if (hasPositiveTerm(text, ['গা-হাত-পা ব্যথা', 'শরীর ব্যথা', 'গা ব্যথা', 'body ache', 'myalgia'])) complaints.push('Generalized body ache / Myalgia');
+  if (hasPositiveTerm(text, ['দুর্বলতা', 'ক্লান্তি', 'weakness', 'fatigue'])) complaints.push('Generalized weakness');
+  if (hasPositiveTerm(text, ['অরুচি', 'ক্ষুধামন্দা', 'loss of appetite'])) complaints.push('Loss of appetite (Anorexia)');
+  if (hasPositiveTerm(text, ['কোমর ব্যথা', 'back pain'])) complaints.push('Lower back pain');
+  if (hasPositiveTerm(text, ['চুলকানি', 'rash', 'itching'])) complaints.push('Skin itching / Rash');
 
   return complaints;
 }
@@ -121,35 +117,27 @@ export function extractExaminationFromSpokenText(rawText: string): string[] {
 
   if (text.includes('বুক ক্লিয়ার') || text.includes('chest clear') || text.includes('শ্বাস পরিষ্কার')) {
     findings.push('Chest: Clear with vesicular breath sounds');
-  } else if (text.includes('বাঁশি') || text.includes('wheeze') || text.includes('হুইজ')) {
+  } else if (hasPositiveTerm(text, ['wheeze', 'হুইজ'])) {
     findings.push('Chest: Bilateral wheezing present');
-  } else if (text.includes('খড়খড়') || text.includes('crepitation') || text.includes('রংকাই')) {
+  } else if (hasPositiveTerm(text, ['crepitation', 'রংকাই'])) {
     findings.push('Chest: Crepitations noted');
   }
-
-  if (text.includes('গলা লাল') || text.includes('গলা ফোলা') || text.includes('throat') || text.includes('টনসিল') || text.includes('pharynx')) {
+  if (hasPositiveTerm(text, ['গলা লাল', 'গলা ফোলা', 'congested throat'])) {
     findings.push('Throat: Congested pharyngeal wall');
   }
-
   if (text.includes('পেট নরম') || text.includes('পেট সফট') || text.includes('abdomen soft')) {
     findings.push('Abdomen: Soft, non-tender, bowel sounds present');
-  } else if (text.includes('পেটে চাপ দিলে ব্যথা') || text.includes('টেন্ডারনেস') || text.includes('পেটে ব্যথা')) {
+  } else if (hasPositiveTerm(text, ['পেটে চাপ দিলে ব্যথা', 'tenderness'])) {
     findings.push('Abdomen: Mild localized tenderness');
   }
-
-  if (text.includes('অ্যানিমিয়া নেই') || text.includes('রক্তশূন্যতা নেই') || text.includes('জিহ্বা স্বাভাবিক')) {
-    findings.push('Anemia: Absent');
-  }
-  if (text.includes('জন্ডিস নেই') || text.includes('চোখ স্বাভাবিক')) {
-    findings.push('Jaundice: Absent');
-  }
+  if (text.includes('অ্যানিমিয়া নেই') || text.includes('রক্তশূন্যতা নেই')) findings.push('Anemia: Absent');
+  if (text.includes('জন্ডিস নেই')) findings.push('Jaundice: Absent');
   if (text.includes('পা ফোলা নেই') || text.includes('ইডিমা নেই') || text.includes('no oedema') || text.includes('no edema')) {
     findings.push('Oedema: Nil');
-  } else if (text.includes('পা ফোলা') || text.includes('ইডিমা আছে')) {
+  } else if (hasPositiveTerm(text, ['পা ফোলা', 'ইডিমা আছে'])) {
     findings.push('Oedema: Pedal oedema present');
   }
-
-  if (text.includes('হার্ট সাউন্ড') || text.includes('হার্ট ঠিক আছে') || text.includes('heart sound')) {
+  if (text.includes('হার্ট সাউন্ড') || text.includes('heart sound')) {
     findings.push('Heart: S1, S2 audible, no murmurs');
   }
 
@@ -164,11 +152,15 @@ export async function processVoiceConsultation(
   const localExam = extractExaminationFromSpokenText(transcript);
   const localComplaints = extractComplaintsFromSpokenText(transcript);
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
   try {
     const aiCfg = await getActiveTenantAiConfig();
+    const headers = await getAiRequestHeaders();
     const res = await fetch('/api/ai/clinical-copilot', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      headers,
       body: JSON.stringify({
         action: 'ambient_scribe',
         payload: {
@@ -182,38 +174,30 @@ export async function processVoiceConsultation(
 
     if (res.ok) {
       const result = (await res.json()) as ScribeExtractionResult;
-
-      result.vitals_mentioned = {
-        ...localVitals,
-        ...(result.vitals_mentioned || {}),
-      };
-
-      if (localExam.length > 0) {
-        const existing = result.examination_findings ? [result.examination_findings] : [];
-        result.examination_findings = Array.from(new Set([...existing, ...localExam])).join('. ');
+      // Trust cloud AI output; only fill missing values from negation-safe local parser
+      if (result.ai_provider === 'offline_rules') {
+        result.vitals_mentioned = { ...localVitals, ...(result.vitals_mentioned || {}) };
+        if (!result.examination_findings && localExam.length > 0) result.examination_findings = localExam.join('. ');
+        if ((!result.chief_complaints || result.chief_complaints.length === 0) && localComplaints.length > 0) {
+          result.chief_complaints = localComplaints;
+        }
       }
-
-      if (localComplaints.length > 0) {
-        const existingC = result.chief_complaints || [];
-        result.chief_complaints = existingC.length === 0
-          ? localComplaints
-          : Array.from(new Set([...existingC, ...localComplaints]));
-      }
-
       return result;
     }
   } catch (netErr) {
     console.warn('AI fetch error, using instant local offline extractor:', netErr);
+  } finally {
+    clearTimeout(timer);
   }
 
-  // Instant 0ms offline fallback for chamber resilience
   return {
     chief_complaints: localComplaints,
     vitals_mentioned: localVitals as Record<string, string>,
     history_notes: [],
     examination_findings: localExam.join('. '),
-    advice: localComplaints.length > 0 ? ['পর্যাপ্ত বিশ্রাম নিন এবং প্রচুর নিরাপদ পানি ও তরল খাবার গ্রহণ করুন।'] : [],
-    summary: localComplaints.length > 0 ? `Patient presents with ${localComplaints.join(', ')}.` : '',
+    advice: [],
+    summary: localComplaints.length > 0 ? `Offline extracted: ${localComplaints.join(', ')}.` : '',
+    ai_provider: 'offline_rules',
   };
 }
 
@@ -247,43 +231,45 @@ export async function processAudioConsultation(
     throw new Error('অফলাইন মোডে অডিও ফাইল বিশ্লেষণ করা যাচ্ছে না। অফলাইনে কথা বলার সময় টেক্সট ব্যাকআপ বা ম্যানুয়াল ইনপুট ব্যবহার করুন।');
   }
 
-  // Vercel serverless payload safety limit (~3.2MB raw binary -> ~4.3MB base64)
-  if (audioBlob.size > 3.2 * 1024 * 1024) {
-    throw new Error('অডিও ফাইলটি ৩.২ মেগাবাইটের চেয়ে বড়। অনুগ্রহ করে ছোট অডিও বা ভয়েস-অপ্টিমাইজড রেকর্ডিং ব্যবহার করুন।');
+  // Vercel serverless request payload safety limit (~2.9 MiB raw -> <4.0 MB base64 JSON envelope)
+  if (audioBlob.size > 2.9 * 1024 * 1024) {
+    throw new Error('অডিও ফাইলটি ২.৯ মেগাবাইটের চেয়ে বড়। অনুগ্রহ করে ছোট অডিও বা ভয়েস-অপ্টিমাইজড রেকর্ডিং ব্যবহার করুন।');
   }
 
   const audioBase64 = await blobToBase64(audioBlob);
-  const audioMimeType = (audioBlob.type || 'audio/webm').split(';')[0];
+  const rawType = (audioBlob.type || '').split(';')[0].trim();
+  const audioMimeType = rawType || 'audio/webm';
   const aiCfg = await getActiveTenantAiConfig();
+  const headers = await getAiRequestHeaders();
 
-  const res = await fetch('/api/ai/clinical-copilot', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      action: 'ambient_scribe',
-      payload: {
-        audioBase64,
-        audioMimeType,
-        transcript: fallbackTranscript.trim() || undefined,
-        fallbackTranscript: fallbackTranscript.trim() || undefined,
-        patientContext,
-        geminiApiKey: aiCfg.ai_api_key,
-        nvidiaApiKey: aiCfg.nvidia_api_key,
-      },
-    }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 58000);
+  let res: Response;
+  try {
+    res = await fetch('/api/ai/clinical-copilot', {
+      method: 'POST',
+      signal: controller.signal,
+      headers,
+      body: JSON.stringify({
+        action: 'ambient_scribe',
+        payload: {
+          audioBase64,
+          audioMimeType,
+          transcript: fallbackTranscript.trim() || undefined,
+          fallbackTranscript: fallbackTranscript.trim() || undefined,
+          patientContext,
+          geminiApiKey: aiCfg.ai_api_key,
+          nvidiaApiKey: aiCfg.nvidia_api_key,
+        },
+      }),
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!res.ok) {
-    if (fallbackTranscript.trim()) {
-      return processVoiceConsultation(fallbackTranscript, patientContext);
-    }
-    throw new Error(`Audio extraction failed (${res.status}): ${await res.text()}`);
+    throw new Error(`Audio extraction failed (${res.status}): ${await res.text().catch(() => '')}`);
   }
 
-  const result = (await res.json()) as ScribeExtractionResult;
-  if (fallbackTranscript.trim()) {
-    const localVitals = extractVitalsFromSpokenText(fallbackTranscript);
-    result.vitals_mentioned = { ...localVitals, ...(result.vitals_mentioned || {}) };
-  }
-  return result;
+  return (await res.json()) as ScribeExtractionResult;
 }

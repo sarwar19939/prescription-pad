@@ -8,6 +8,8 @@
  * 4. High-quality Bangladeshi manufacturers (Square, Beximco, Incepta, Renata) get appropriate clinical priority.
  */
 import { db } from '@/db/localDb';
+import { getCurrentTenantId } from '@/services/auth-session';
+import { DEFAULT_TENANT_ID } from '@/db/seedData';
 import type { MedicineCatalog } from '@/types/schema';
 
 // Tier 1: Bangladesh Top Standard Brands requested by doctors (Square, Beximco, Incepta, Healthcare, Acme, Radiant)
@@ -29,7 +31,6 @@ const STANDARD_TIER_MANUFACTURERS = [
   'opsonin',
   'popular',
   'drug international',
-  'radiant',
   'beacon',
   'orion',
   'general',
@@ -76,7 +77,7 @@ export function scoreMedicine(
 
     // First token matching the start of brand name gets huge weight
     if (i === 0 && brand.startsWith(t)) {
-      score += 400;
+      score += 200;
       tokenMatched = true;
     } else if (brand.includes(t)) {
       // Word boundary match in brand (e.g. "Extra" in "Napa Extra")
@@ -160,47 +161,55 @@ export async function searchMedicinesRanked(
 
   const firstToken = tokens[0];
 
-  // 1. Indexed lookup on brand_name prefix (super fast IndexedDB B-tree scan)
-  const prefixCandidates = await db.medicine_catalog
-    .where('brand_name')
-    .startsWithIgnoreCase(firstToken)
-    .limit(100)
-    .toArray();
+  const activeTid = getCurrentTenantId();
+  const isAllowedTenant = (m: MedicineCatalog) => m.tenant_id === activeTid || m.tenant_id === DEFAULT_TENANT_ID;
 
-  let candidatePool = prefixCandidates;
-
-  // 2. If pool is small (< 30) and token is at least 3 chars, also search generic index or fallback scan
-  if (candidatePool.length < 30 && firstToken.length >= 3) {
-    const genericCandidates = await db.medicine_catalog
-      .where('generic_name')
+  // 1. Indexed lookup on brand_name prefix — fetch up to 600 so exact/Tier-1 matches aren't truncated
+  const prefixCandidates = (
+    await db.medicine_catalog
+      .where('brand_name')
       .startsWithIgnoreCase(firstToken)
-      .limit(30)
-      .toArray();
+      .limit(600)
+      .toArray()
+  ).filter(isAllowedTenant);
 
-    const seenIds = new Set(candidatePool.map((m) => m.id));
+  const candidatePool = [...prefixCandidates];
+  const seenIds = new Set(candidatePool.map((m) => m.id));
+
+  // 2. Also include generic matches for tokens >= 3 chars
+  if (firstToken.length >= 3) {
+    const genericCandidates = (
+      await db.medicine_catalog
+        .where('generic_name')
+        .startsWithIgnoreCase(firstToken)
+        .limit(150)
+        .toArray()
+    ).filter(isAllowedTenant);
+
     for (const g of genericCandidates) {
       if (!seenIds.has(g.id)) {
         candidatePool.push(g);
         seenIds.add(g.id);
       }
     }
+  }
 
-    // If still small, scan for substring matches
-    if (candidatePool.length < 20) {
-      const substringMatches = await db.medicine_catalog
-        .filter(
-          (m) =>
-            m.brand_name.toLowerCase().includes(firstToken) ||
-            m.generic_name.toLowerCase().includes(firstToken),
-        )
-        .limit(40)
-        .toArray();
+  // 3. Fallback substring scan when pool is small (e.g., strength-first query "500 paracetamol")
+  if (candidatePool.length < 20) {
+    const substringMatches = await db.medicine_catalog
+      .filter(
+        (m) =>
+          isAllowedTenant(m) &&
+          (m.brand_name.toLowerCase().includes(firstToken) ||
+            m.generic_name.toLowerCase().includes(firstToken)),
+      )
+      .limit(80)
+      .toArray();
 
-      for (const s of substringMatches) {
-        if (!seenIds.has(s.id)) {
-          candidatePool.push(s);
-          seenIds.add(s.id);
-        }
+    for (const s of substringMatches) {
+      if (!seenIds.has(s.id)) {
+        candidatePool.push(s);
+        seenIds.add(s.id);
       }
     }
   }

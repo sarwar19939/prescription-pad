@@ -121,7 +121,7 @@ export const DERM_INFECTIONS_PROTOCOLS: DiseaseProtocolTemplate[] = [
         pediatric: { dosage_form: 'Oint', strength: '2%', schedule: '1+0+1', meal_timing: 'Anytime', duration: '7 Days', special_instructions: 'ক্ষতের ওপর আলতো করে মেখে দিন।' },
       },
       {
-        brand_name: 'Flugal',
+        brand_name: 'Flupen',
         generic_name: 'Flucloxacillin',
         adult: { dosage_form: 'Cap', strength: '500 mg', schedule: '1+1+1+1', meal_timing: 'Before Meal', duration: '7 Days', special_instructions: 'খাবারের আধা ঘণ্টা আগে খালি পেটে।' },
         pediatric: { dosage_form: 'Syr', strength: '125 mg/5 ml', schedule: '1+1+1+1', meal_timing: 'Before Meal', duration: '7 Days', special_instructions: 'খাবারের পূর্বে দিনে ৪ বার।' },
@@ -167,7 +167,7 @@ export const DERM_INFECTIONS_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'পা উঁচু করে রাখা ও স্ট্রেপ্টোকক্কাল নির্মূলে ফ্লুক্লক্সাসিলিন কোর্স।',
     medicines: [
       {
-        brand_name: 'Flugal',
+        brand_name: 'Flupen',
         generic_name: 'Flucloxacillin',
         adult: { dosage_form: 'Cap', strength: '500 mg', schedule: '1+1+1+1', meal_timing: 'Before Meal', duration: '10-14 Days', special_instructions: 'খালি পেটে প্রতি ৬ ঘণ্টায় ১টি।' },
       },

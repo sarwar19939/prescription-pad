@@ -17,7 +17,7 @@ export const MSK_SPINE_PROTOCOLS: DiseaseProtocolTemplate[] = [
       },
       {
         brand_name: 'Myonil',
-        generic_name: 'Tolperisone Hydrochloride',
+        generic_name: 'Eperisone Hydrochloride',
         adult: { dosage_form: 'Tab', strength: '50 mg', schedule: '1+1+1', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'পেশীর টান ও খিঁচুনি কমাতে।' },
       },
       {

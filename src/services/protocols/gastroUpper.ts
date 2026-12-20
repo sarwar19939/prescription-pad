@@ -130,9 +130,9 @@ export const GASTRO_UPPER_PROTOCOLS: DiseaseProtocolTemplate[] = [
         adult: { dosage_form: 'Tab', strength: 'Standard', schedule: '1+1+1', meal_timing: 'With Meal', duration: '14 Days', special_instructions: 'ভারী খাবারের ঠিক মাঝামাঝি সময়ে সেবন করুন।' },
       },
       {
-        brand_name: 'Disopan',
-        generic_name: 'Simethicone',
-        adult: { dosage_form: 'Tab', strength: '40 mg', schedule: '1+1+1 (Chewable)', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'পেটের গ্যাস কমাতে চিবিয়ে খাওয়ার ট্যাবলেট।' },
+        brand_name: 'Antacid Max',
+        generic_name: 'Aluminium Hydroxide + Magnesium Hydroxide + Simethicone',
+        adult: { dosage_form: 'Tab', strength: '400 mg+400 mg+30 mg', schedule: '1+1+1 (Chewable)', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'পেটের গ্যাস ও জ্বালা কমাতে চিবিয়ে খাওয়ার ট্যাবলেট।' },
       },
     ],
     adviceBn: [

@@ -10,7 +10,7 @@
  * - Hidden collapsible presets drawer for quick selection of common OPD maintenance drugs
  */
 import { useEffect, useRef, useState } from 'react';
-import { Pill, Plus, Search, Sparkles, X, ChevronDown, ChevronUp } from 'lucide-react';
+import { Pill, Plus, Search, X, ChevronDown, ChevronUp } from 'lucide-react';
 import { db } from '@/db/localDb';
 import { searchMedicinesRanked } from '@/services/medicineSearchService';
 import type { Encounter, MedicineCatalog, Patient } from '@/types/schema';
@@ -47,19 +47,18 @@ export function ClinicalDrugHistorySection({
   useEffect(() => {
     let cancelled = false;
     const trimmed = query.trim();
-    if (!trimmed) {
-      setResults([]);
-      return;
-    }
-
     const timer = setTimeout(async () => {
+      if (!trimmed) {
+        if (!cancelled) setResults([]);
+        return;
+      }
       try {
         const hits = await searchMedicinesRanked(trimmed, 10);
         if (!cancelled) setResults(hits);
       } catch {
         if (!cancelled) setResults([]);
       }
-    }, 120);
+    }, trimmed ? 120 : 0);
 
     return () => {
       cancelled = true;
@@ -187,7 +186,7 @@ export function ClinicalDrugHistorySection({
               >
                 <Plus className="h-3.5 w-3.5 text-teal-600 shrink-0" />
                 <span>যোগ করুন: </span>
-                <span className="font-semibold underline">"{query.trim()}"</span>
+                <span className="font-semibold underline">&ldquo;{query.trim()}&rdquo;</span>
               </button>
             </li>
 
@@ -250,7 +249,13 @@ export function ClinicalDrugHistorySection({
                 <button
                   key={p}
                   type="button"
-                  onClick={() => (active ? removeDrug(p) : addDrug(p))}
+                  onClick={() =>
+                    active
+                      ? void saveDrugHistory(
+                          drugHistory.filter((dh) => !dh.toLowerCase().includes(p.toLowerCase())),
+                        )
+                      : addDrug(p)
+                  }
                   className={`rounded-md px-2 py-0.5 text-[10px] font-semibold border transition-all ${
                     active
                       ? 'bg-emerald-700 text-white border-emerald-700 font-bold'

@@ -62,14 +62,14 @@ export const DERM_INFLAMMATORY_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'মুখের তেল ও ব্যাকটেরিয়া নিয়ন্ত্রণে অ্যান্টিবায়োটিক ও রেটিনয়েড থেরাপি।',
     medicines: [
       {
-        brand_name: 'Benzac AC Gel',
-        generic_name: 'Benzoyl Peroxide 2.5%',
-        adult: { dosage_form: 'Oint', strength: '2.5%', schedule: '0+0+1', meal_timing: 'Anytime', duration: '6-8 Weeks', special_instructions: 'রাতে ঘুমানোর আগে ব্রণের উপর ডট ডট করে লাগাবেন।' },
+        brand_name: 'Benzac',
+        generic_name: 'Benzoyl Peroxide 4%',
+        adult: { dosage_form: 'Gel', strength: '4%', schedule: '0+0+1', meal_timing: 'Anytime', duration: '6-8 Weeks', special_instructions: 'রাতে ঘুমানোর আগে ব্রণের উপর ডট ডট করে লাগাবেন।' },
       },
       {
         brand_name: 'Doxicap',
         generic_name: 'Doxycycline',
-        adult: { dosage_form: 'Cap', strength: '100 mg', schedule: '1+0+0', meal_timing: 'After Meal', duration: '30 Days', special_instructions: 'দুপুরে ভরা পেটে ১ গ্লাস পানিসহ। সেবনের পর ৩০ মিনিট শুয়ে পড়বেন না।' },
+        adult: { dosage_form: 'Cap', strength: '100 mg', schedule: '1+0+0', meal_timing: 'After Meal', duration: '30 Days', special_instructions: 'দুপুরে ভরা পেটে ১ গ্লাস পানিসহ। সেবনের পর ৩০ মিনিট শুয়ে পড়বেন না (গর্ভাবস্থা ও <৮ বছরে নিষিদ্ধ)।' },
       },
     ],
     adviceBn: [

@@ -88,8 +88,10 @@ export async function seedInitialData(): Promise<SeedSummary> {
       });
     }
 
-    // Auto-migrate legacy foreign medicine seeds in local catalog to authentic top BD pharmaceutical brands
+    // Auto-migrate legacy foreign medicine seeds ONLY within DEFAULT_TENANT_ID
     const legacyMeds = await db.medicine_catalog
+      .where('tenant_id')
+      .equals(DEFAULT_TENANT_ID)
       .filter((m) =>
         ['Micro Labs', 'Alkem', 'Cipla', 'USV', "Dr. Reddy's", 'Glenmark', 'Zydus', 'JB Chemicals', 'GSK', 'Alembic'].includes(m.manufacturer) ||
         ['Dolo', 'Crocin Advance', 'Pan-D', 'Omez', 'Amlong', 'Telma 40', 'Montair LC', 'Taxim-O', 'Azithral', 'Medimet', 'Volini Gel'].includes(m.brand_name)

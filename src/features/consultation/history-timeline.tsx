@@ -36,11 +36,15 @@ export function HistoryTimeline({ patient }: { patient: Patient }) {
       db.investigation_reports.where('patient_id').equals(patient.id).toArray(),
     ]);
     const items: TimelineItem[] = [
-      ...encounters.map((encounter) => ({ kind: 'encounter' as const, date: encounter.visit_date, encounter })),
-      ...reports.map((report) => ({ kind: 'report' as const, date: report.report_date, report })),
+      ...encounters
+        .filter((e) => e.tenant_id === patient.tenant_id)
+        .map((encounter) => ({ kind: 'encounter' as const, date: encounter.visit_date, encounter })),
+      ...reports
+        .filter((r) => r.tenant_id === patient.tenant_id)
+        .map((report) => ({ kind: 'report' as const, date: report.report_date, report })),
     ];
     return items.sort((a, b) => b.date.localeCompare(a.date));
-  }, [patient.id]);
+  }, [patient.id, patient.tenant_id]);
 
   const toggle = (id: string) =>
     setExpandedIds((prev) => {
@@ -196,8 +200,15 @@ function EncounterDetail({
           className="h-9 px-2.5 rounded-xl font-medium text-xs text-slate-400 hover:text-rose-600 hover:bg-rose-50 flex items-center gap-1.5"
           onClick={async () => {
             if (confirm('এই ভিজিট ও প্রেসক্রিপশন মুছে ফেলতে চান?')) {
-              await db.prescription_items.where('encounter_id').equals(encounter.id).delete();
-              await db.encounters.delete(encounter.id);
+              const enc = await db.encounters.get(encounter.id);
+              if (enc && enc.tenant_id === encounter.tenant_id) {
+                await db.prescription_items
+                  .where('encounter_id')
+                  .equals(encounter.id)
+                  .filter((i) => i.tenant_id === encounter.tenant_id)
+                  .delete();
+                await db.encounters.delete(encounter.id);
+              }
             }
           }}
         >

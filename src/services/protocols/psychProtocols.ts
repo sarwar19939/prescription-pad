@@ -11,13 +11,13 @@ export const PSYCH_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'এসএসআরআই এসসিটালোপ্রাম ও স্বল্পমেয়াদী ক্লোনাজিপাম দিয়ে অস্থিরতা নিবারণ।',
     medicines: [
       {
-        brand_name: 'Sedil / Disopan',
+        brand_name: 'Disopan',
         generic_name: 'Clonazepam',
         adult: { dosage_form: 'Tab', strength: '0.5 mg', schedule: '0+0+1/2', meal_timing: 'After Meal', duration: '14 Days then stop', special_instructions: 'রাতের বেলা শোবার পূর্বে অর্ধেক বড়ি (০.২৫ মিগ্রা)। ২ সপ্তাহের বেশি খাবেন না।' },
       },
       {
-        brand_name: 'Lexotan / Ciraset',
-        generic_name: 'Escitalopram',
+        brand_name: 'Andepram',
+        generic_name: 'Escitalopram Oxalate',
         adult: { dosage_form: 'Tab', strength: '10 mg', schedule: '0+0+1', meal_timing: 'After Meal', duration: '3-6 Months', special_instructions: 'রাতে খাবারের পর ১টি। ৩-৪ সপ্তাহ পর পুরো কার্যকারিতা প্রকাশ পায়।' },
       },
     ],

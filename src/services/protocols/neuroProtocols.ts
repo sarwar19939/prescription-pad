@@ -126,9 +126,9 @@ export const NEURO_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'কার্বামাজেপিন দিয়ে স্নায়ুর সংবেদনশীলতা নিয়ন্ত্রণ।',
     medicines: [
       {
-        brand_name: 'Tegretol / Carva',
+        brand_name: 'Anleptic CR',
         generic_name: 'Carbamazepine (Controlled Release)',
-        adult: { dosage_form: 'Tab', strength: '200 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '30-60 Days', special_instructions: 'খাবারের পর সকাল ও রাতে সেব্য।' },
+        adult: { dosage_form: 'Tab', strength: '200 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '30-60 Days', special_instructions: 'খাবারের পর সকাল ও রাতে সেব্য। ত্বকে র‍্যাশ/জ্বর হলে অবিলম্বে বন্ধ করুন (HLA-B*1502 / SJS-TEN সতর্কতা)।' },
       },
     ],
     adviceBn: [

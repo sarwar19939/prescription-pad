@@ -5,7 +5,7 @@
  * encounter's advice array, free-text additions, and follow-up date picker.
  * Features clinical presets tailored for Bangladesh outpatient practice.
  */
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { addDays, addMonths, format } from 'date-fns';
 import { Check, ChevronDown, ChevronUp, Clock, Plus, RotateCcw, Sparkles, X } from 'lucide-react';
 import { db } from '@/db/localDb';
@@ -17,18 +17,43 @@ import { FOLLOW_UP_PRESETS, QUICK_ADVICE } from './advice-presets';
 export function AdviceSection({ encounter }: { encounter: Encounter }) {
   const [showAdvicePresets, setShowAdvicePresets] = useState(false);
   const [customDraft, setCustomDraft] = useState('');
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingRef = useRef<{ id: string; patch: Partial<Encounter> } | null>(null);
+
+  const flushWrite = () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    if (pendingRef.current) {
+      const { id, patch } = pendingRef.current;
+      pendingRef.current = null;
+      void db.encounters.update(id, {
+        ...patch,
+        updated_at: new Date().toISOString(),
+        sync_status: 'pending',
+      });
+    }
+  };
+
+  useEffect(() => () => flushWrite(), []);
+
   const write = (patch: Partial<Encounter>, debounce = false) => {
-    const delayedWrite = () => {
+    if (debounce) {
+      const merged =
+        pendingRef.current && pendingRef.current.id === encounter.id
+          ? { ...pendingRef.current.patch, ...patch }
+          : patch;
+      pendingRef.current = { id: encounter.id, patch: merged };
+      if (timerRef.current) clearTimeout(timerRef.current);
+      timerRef.current = setTimeout(flushWrite, 400);
+    } else {
+      flushWrite();
       void db.encounters.update(encounter.id, {
         ...patch,
         updated_at: new Date().toISOString(),
         sync_status: 'pending',
       });
-    };
-    if (debounce) {
-      setTimeout(delayedWrite, 400);
-    } else {
-      delayedWrite();
     }
   };
 

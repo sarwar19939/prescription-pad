@@ -229,7 +229,7 @@ export function mockLabAnalysis(payload: {
 
   // 12. Generic Normal Fallback for other lab tests
   return {
-    report_type: (payload?.reportType as any) || 'lab_report',
+    report_type: (payload?.reportType as string) || 'lab_report',
     test_name: payload?.testName || 'Investigation Report',
     clinical_impression: 'পরীক্ষার রিপোর্ট স্বাভাবিক: কোনো আশঙ্কাজনক বা তাৎক্ষণিক প্যাথলজি শনাক্ত হয়নি।',
     key_findings: ['সকল ক্লিনিক্যাল প্যারামিটার স্বাভাবিক সীমার মধ্যে রয়েছে।'],

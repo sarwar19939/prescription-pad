@@ -51,8 +51,8 @@ export const BUILTIN_DISEASE_GROUPS: DiseaseGroupTemplateDef[] = [
         diagnosis: ['Acute Lower Respiratory Tract Infection / Infantile Pneumonia'],
         medicines: [
           { brand_name: 'Moxacil Paediatric Drops', generic_name: 'Amoxicillin', dosage_form: 'Drop', strength: '100mg/ml', schedule: '1.25 ml TDS', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'খাওয়ানোর পর ভালো করে মুখ মুছে দিন।' },
-          { brand_name: 'Napa Paediatric Drops', generic_name: 'Paracetamol', dosage_form: 'Drop', strength: '80mg/0.8ml', schedule: '0.8 ml TDS (জ্বর থাকলে)', meal_timing: 'After Meal', duration: '3 Days', special_instructions: 'জ্বর ১০০°F এর উপরে উঠলে।' },
-          { brand_name: 'Solina Nasal Drops', generic_name: '0.9% Sodium Chloride', dosage_form: 'Drop', strength: '0.9%', schedule: '1 drop both nostrils QDS', meal_timing: 'Before Meal', duration: '5 Days', special_instructions: 'দুধ খাওয়ানোর ১০ মিনিট আগে নাক পরিষ্কার করতে।' },
+          { brand_name: 'Napa Paediatric Drops', generic_name: 'Paracetamol', dosage_form: 'Drop', strength: '80mg/ml', schedule: 'ওজন অনুযায়ী (১৫ মিগ্রা/কেজি) জ্বর থাকলে', meal_timing: 'After Meal', duration: '3 Days', special_instructions: 'জ্বর ১০০°F এর উপরে উঠলে।' },
+          { brand_name: 'Nazosol', generic_name: '0.9% Sodium Chloride Nasal Drops', dosage_form: 'Drop', strength: '0.9%', schedule: '1 drop both nostrils QDS', meal_timing: 'Before Meal', duration: '5 Days', special_instructions: 'দুধ খাওয়ানোর ১০ মিনিট আগে নাক পরিষ্কার করতে।' },
         ],
         advice: ['বুকের দুধ ঘন ঘন খাওয়ান', 'শ্বাসকষ্ট হলে বা বুকের খাঁচা দেবে গেলে দ্রুত হাসপাতালে নিন', 'ঠান্ডা বাতাস পরিহার করুন'],
         investigations: ['Complete Blood Count (CBC) with ESR', 'CXR P/A view (if not improving)'],
@@ -80,7 +80,7 @@ export const BUILTIN_DISEASE_GROUPS: DiseaseGroupTemplateDef[] = [
         ageRangeLabel: 'পূর্ণবয়স্ক (১২+ বছর)',
         diagnosis: ['Community-Acquired Pneumonia (CAP)'],
         medicines: [
-          { brand_name: 'Ceftron / Kilbac', generic_name: 'Cefuroxime Axetil', dosage_form: 'Tab', strength: '500 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'নির্দিষ্ট সময়ে নিয়মিত সেব্য।' },
+          { brand_name: 'Kilbac', generic_name: 'Cefuroxime Axetil', dosage_form: 'Tab', strength: '500 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'নির্দিষ্ট সময়ে নিয়মিত সেব্য।' },
           { brand_name: 'Zimax / Azith', generic_name: 'Azithromycin', dosage_form: 'Tab', strength: '500 mg', schedule: '1+0+0', meal_timing: 'Before Meal', duration: '5 Days', special_instructions: 'খাওয়ার ১ ঘণ্টা আগে।' },
           { brand_name: 'Montene / Monas', generic_name: 'Montelukast', dosage_form: 'Tab', strength: '10 mg', schedule: '0+0+1', meal_timing: 'After Meal', duration: '1 Month', special_instructions: 'প্রতিদিন রাতে।' },
           { brand_name: 'Sergel', generic_name: 'Esomeprazole', dosage_form: 'Cap', strength: '20 mg', schedule: '1+0+1', meal_timing: 'Before Meal', duration: '14 Days', special_instructions: 'খাওয়ার ২০ মিনিট পূর্বে।' },
@@ -162,7 +162,7 @@ export const BUILTIN_DISEASE_GROUPS: DiseaseGroupTemplateDef[] = [
         ageRangeLabel: 'পূর্ণবয়স্ক (১২+ বছর)',
         diagnosis: ['Enteric (Typhoid) Fever'],
         medicines: [
-          { brand_name: 'Cef-3 / Triocim', generic_name: 'Cefixime', dosage_form: 'Cap', strength: '400 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '14 Days', special_instructions: 'টাইফয়েড নিশ্চিত হলে পুরো ১৪ দিন চলবে।' },
+          { brand_name: 'Cef-3 / Triocim', generic_name: 'Cefixime', dosage_form: 'Cap', strength: '400 mg', schedule: '1+0+0', meal_timing: 'After Meal', duration: '14 Days', special_instructions: 'টাইফয়েড নিশ্চিত হলে (ওজন অনুযায়ী ১৫-২০ মিগ্রা/কেজি/দিন)।' },
           { brand_name: 'Napa / Ace', generic_name: 'Paracetamol', dosage_form: 'Tab', strength: '500 mg', schedule: '1+1+1+1 (জ্বর থাকলে)', meal_timing: 'After Meal', duration: '5 Days', special_instructions: 'জ্বরের উপশমে।' },
           { brand_name: 'Sergel', generic_name: 'Esomeprazole', dosage_form: 'Cap', strength: '20 mg', schedule: '1+0+1', meal_timing: 'Before Meal', duration: '14 Days', special_instructions: 'খাওয়ার পূর্বে।' },
         ],
@@ -186,7 +186,7 @@ export const BUILTIN_DISEASE_GROUPS: DiseaseGroupTemplateDef[] = [
         diagnosis: ['Acute Watery Diarrhea with Mild Dehydration'],
         medicines: [
           { brand_name: 'ORS Saline-N', generic_name: 'Oral Rehydration Salts', dosage_form: 'Sachet', strength: '1 Sachet / 500ml', schedule: 'প্রতিবার পাতলা পায়খানার পর আধা গ্লাস', meal_timing: 'Anytime', duration: '5 Days', special_instructions: 'স্যালাইন কখনোই গরম পানিতে বা রেখে দেওয়া বাসি পানিতে বানাবেন না।' },
-          { brand_name: 'Baby Zinc', generic_name: 'Zinc Sulphate', dosage_form: 'Syr', strength: '20mg/5ml', schedule: '১ চামচ (৫ মিলি) দিনে ১ বার', meal_timing: 'After Meal', duration: '14 Days', special_instructions: 'ডায়রিয়া ভালো হয়ে গেলেও পুরো ১৪ দিন খাওয়াতে হবে।' },
+          { brand_name: 'Baby Zinc', generic_name: 'Zinc Sulphate', dosage_form: 'Syr', strength: '20mg/5ml', schedule: '৬ মাসের নিচে ২.৫ মিলি; ৬ মাস-৫ বছর ৫ মিলি দিনে ১ বার', meal_timing: 'After Meal', duration: '14 Days', special_instructions: 'WHO প্রটোকল: <৬ মাসে ১০ মিগ্রা, ৬মাস-৫ বছরে ২০ মিগ্রা/দিন ১৪ দিন।' },
           { brand_name: 'Motigut Paediatric Drops', generic_name: 'Domperidone', dosage_form: 'Drop', strength: '5mg/ml', schedule: '৫ ফোঁটা দিনে ৩ বার (খাওয়ার ১৫ মিনিট আগে)', meal_timing: 'Before Meal', duration: '3 Days', special_instructions: 'বমি বন্ধের জন্য।' },
           { brand_name: 'Enterogermina Paediatric', generic_name: 'Bacillus clausii', dosage_form: 'Drop', strength: '2 billion spores', schedule: '১টি মিনি শিশি দিনে ২ বার', meal_timing: 'Anytime', duration: '5 Days', special_instructions: 'মুখের ভেতরে সরাসরি খাইয়ে দিন।' },
         ],
@@ -226,7 +226,7 @@ export const BUILTIN_DISEASE_GROUPS: DiseaseGroupTemplateDef[] = [
         medicines: [
           { brand_name: 'Sergel / Maxpro', generic_name: 'Esomeprazole', dosage_form: 'Cap', strength: '20 mg', schedule: '1+0+1', meal_timing: 'Before Meal', duration: '14 Days', special_instructions: 'খাওয়ার ২০-৩০ মিনিট পূর্বে খালি পেটে।' },
           { brand_name: 'Motigut', generic_name: 'Domperidone', dosage_form: 'Tab', strength: '10 mg', schedule: '1+1+1', meal_timing: 'Before Meal', duration: '10 Days', special_instructions: 'খাওয়ার ১৫ মিনিট আগে।' },
-          { brand_name: 'Entacyd Plus', generic_name: 'Magaldrate + Simethicone', dosage_form: 'Syr', strength: '200 ml', schedule: '২ চা চামচ খাওয়ার ১ ঘণ্টা পর ও রাতে', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'তীব্র বুকজ্বালা ও গ্যাস্ট্রিকের ব্যথায়।' },
+          { brand_name: 'Entacyd Plus', generic_name: 'Magaldrate + Simethicone', dosage_form: 'Syr', strength: '(480mg+20mg)/5ml', schedule: '২ চা চামচ খাওয়ার ১ ঘণ্টা পর ও রাতে', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'তীব্র বুকজ্বালা ও গ্যাস্ট্রিকের ব্যথায়।' },
         ],
         advice: ['তেল-মসলাযুক্ত, ভাজাপোড়া খাবার ও ধূমপান পরিহার করুন', 'খাওয়ার পরপরই শুয়ে পড়বেন না, অন্তত ২ ঘণ্টা পর ঘুমান', 'একবারে বেশি না খেয়ে অল্প অল্প করে বারবার খান'],
         investigations: ['USG of Whole Abdomen', 'Upper GI Endoscopy (যদি উপসর্গ না কমে)'],
@@ -260,7 +260,7 @@ export const BUILTIN_DISEASE_GROUPS: DiseaseGroupTemplateDef[] = [
         ageRangeLabel: 'বয়োজ্যেষ্ঠ (> ৬০ বছর)',
         diagnosis: ['Essential Hypertension (Stage 2)'],
         medicines: [
-          { brand_name: 'Camlosart / Amlopin-Plus', generic_name: 'Amlodipine + Losartan', dosage_form: 'Tab', strength: '5mg+50mg', schedule: '0+0+1', meal_timing: 'After Meal', duration: '1 Month', special_instructions: 'প্রতিদিন রাতে।' },
+          { brand_name: 'Camlosart', generic_name: 'Amlodipine + Olmesartan Medoxomil', dosage_form: 'Tab', strength: '5 mg+20 mg', schedule: '0+0+1', meal_timing: 'After Meal', duration: '1 Month', special_instructions: 'প্রতিদিন রাতে।' },
         ],
         advice: ['কখনোই নিজে থেকে ওষুধ বন্ধ করবেন না', 'লবণ ও চর্বিযুক্ত খাবার এড়িয়ে চলুন', 'মাথা ঘোরা বা চোখের ঝাপসা দেখা দিলে চিকিৎসকের পরামর্শ নিন'],
         investigations: ['ECG', 'Echocardiogram', 'Serum Creatinine & Electrolytes'],

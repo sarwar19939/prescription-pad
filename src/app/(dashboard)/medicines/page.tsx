@@ -6,7 +6,7 @@
  * Provides lightning-fast local search across 23,600+ BD medicines.
  * Includes automated deduplication to detect and purge accidental duplicate uploads.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
   AlertTriangle,
@@ -40,10 +40,11 @@ export default function MedicinesPage() {
   const [deduplicating, setDeduplicating] = useState(false);
   const [dedupeMessage, setDedupeMessage] = useState<string | null>(null);
   const [progress, setProgress] = useState<{ imported: number; total: number; percent: number } | null>(null);
+  const autoDedupedRef = useRef(false);
 
   const totalCount = useLiveQuery(
-    () => db.medicine_catalog.count(),
-    [],
+    () => (tenantId ? db.medicine_catalog.where('tenant_id').equals(tenantId).count() : 0),
+    [tenantId],
     0,
   );
 
@@ -51,6 +52,7 @@ export default function MedicinesPage() {
   const isBloated = totalCount > 30000;
 
   const handleDeduplicate = useCallback(async () => {
+    if (!tenantId) return;
     setDeduplicating(true);
     setDedupeMessage(null);
     try {
@@ -65,20 +67,29 @@ export default function MedicinesPage() {
     }
   }, [tenantId]);
 
-  // Auto-deduplicate on initial load if bloated (> 30,000 items)
+  // Auto-deduplicate once on initial load if bloated (> 30,000 items)
   useEffect(() => {
-    if (isBloated && !deduplicating && !importing) {
+    if (isBloated && !autoDedupedRef.current && !deduplicating && !importing) {
+      autoDedupedRef.current = true;
       void handleDeduplicate();
     }
   }, [isBloated, deduplicating, importing, handleDeduplicate]);
 
   const medicines = useLiveQuery(
     async () => {
+      if (!tenantId) return [];
       const q = query.trim().toLowerCase();
       if (!q) {
-        return db.medicine_catalog.offset(page * PAGE_SIZE).limit(PAGE_SIZE).toArray();
+        return db.medicine_catalog
+          .where('tenant_id')
+          .equals(tenantId)
+          .offset(page * PAGE_SIZE)
+          .limit(PAGE_SIZE)
+          .toArray();
       }
       return db.medicine_catalog
+        .where('tenant_id')
+        .equals(tenantId)
         .filter(
           (m) =>
             m.brand_name.toLowerCase().includes(q) ||
@@ -89,8 +100,8 @@ export default function MedicinesPage() {
         .limit(PAGE_SIZE)
         .toArray();
     },
-    [query, page],
-    [],
+    [tenantId, query, page],
+    undefined,
   );
 
   const handleImportMedex = async () => {
@@ -248,7 +259,7 @@ export default function MedicinesPage() {
           <Button
             size="sm"
             variant="outline"
-            disabled={medicines.length < PAGE_SIZE}
+            disabled={!medicines || medicines.length < PAGE_SIZE}
             onClick={() => setPage((p) => p + 1)}
             className="h-9 w-9 p-0 rounded-lg border-slate-300"
           >
@@ -258,7 +269,7 @@ export default function MedicinesPage() {
       </div>
 
       {/* Medicines Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs">
         <table className="w-full text-left text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 font-bold text-xs uppercase tracking-wider text-slate-600">
             <tr>
@@ -270,7 +281,14 @@ export default function MedicinesPage() {
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
-            {medicines.map((med) => (
+            {medicines === undefined && (
+              <tr>
+                <td colSpan={5} className="py-10 text-center">
+                  <Loader2 className="mx-auto h-5 w-5 animate-spin text-slate-400" aria-hidden />
+                </td>
+              </tr>
+            )}
+            {(medicines ?? []).map((med) => (
               <tr key={med.id} className="hover:bg-slate-50/70 transition-colors">
                 <td className="px-5 py-3 font-bold text-slate-900">{med.brand_name}</td>
                 <td className="px-5 py-3 text-slate-600">{med.generic_name}</td>
@@ -283,7 +301,7 @@ export default function MedicinesPage() {
                 <td className="px-5 py-3 text-slate-600 text-xs">{med.manufacturer}</td>
               </tr>
             ))}
-            {medicines.length === 0 && (
+            {medicines !== undefined && medicines.length === 0 && (
               <tr>
                 <td colSpan={5} className="py-12 text-center text-slate-400">
                   No medicines found matching &ldquo;{query}&rdquo;.

@@ -8,6 +8,7 @@ import { generateUUID } from '@/lib/uuid';
 import { cleanBrandName, normalizeDosageForm } from '@/lib/prescriptionFormatters';
 import { matchProtocolsForDiagnosis } from '@/services/clinicalProtocolsService';
 import { getActiveTenantAiConfig } from './auth';
+import { getAiRequestHeaders } from './aiAuthHeader';
 import type { DosageForm, MealTiming, Patient, PrescriptionItem, Vitals } from '@/types/schema';
 
 export interface FullPrescriptionMedicine {
@@ -85,11 +86,16 @@ export async function generateFullPrescription(
   }
 
   // 2. Cloud AI synthesis for non-templated conditions
+  const aiCfg = await getActiveTenantAiConfig();
+  const headers = await getAiRequestHeaders();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 28000);
+  let res: Response;
   try {
-    const aiCfg = await getActiveTenantAiConfig();
-    const res = await fetch('/api/ai/clinical-copilot', {
+    res = await fetch('/api/ai/clinical-copilot', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      headers,
       body: JSON.stringify({
         action: 'full_prescription',
         payload: {
@@ -104,54 +110,34 @@ export async function generateFullPrescription(
         },
       }),
     });
+  } finally {
+    clearTimeout(timer);
+  }
 
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data.medicines) && data.medicines.length > 0) {
-        const sanitizedMeds = data.medicines.map((m: any) => ({
-          ...m,
-          brand_name: cleanBrandName(m.brand_name || m.generic_name) || m.brand_name,
-          dosage_form: normalizeDosageForm(m.dosage_form),
-        }));
-        return {
-          diagnosis: data.diagnosis || cleanDiag,
-          medicines: sanitizedMeds,
-          advice: Array.isArray(data.advice) ? data.advice : [],
-          source: 'ai_copilot',
-        };
-      }
-    }
-  } catch {}
+  if (!res.ok) {
+    const errText = await res.text().catch(() => '');
+    throw new Error(`AI প্রেসক্রিপশন তৈরি করা যায়নি (${res.status})${errText ? `: ${errText.slice(0, 120)}` : ''}`);
+  }
 
-  // 3. Fallback safe prescription
+  const data = await res.json();
+  if (!Array.isArray(data.medicines) || data.medicines.length === 0) {
+    throw new Error('AI থেকে কোনো ওষুধের তালিকা পাওয়া যায়নি। ম্যানুয়ালি বা প্রটোকল টেমপ্লেট থেকে ওষুধ যোগ করুন।');
+  }
+  const sanitizedMeds = data.medicines.map((m: Partial<FullPrescriptionMedicine>) => ({
+    ...m,
+    brand_name: cleanBrandName(m.brand_name || m.generic_name) || m.brand_name || '',
+    generic_name: m.generic_name || '',
+    dosage_form: normalizeDosageForm(m.dosage_form),
+    strength: m.strength || '',
+    schedule: m.schedule || '',
+    meal_timing: m.meal_timing || 'After Meal',
+    duration: m.duration || '7 Days',
+    special_instructions: m.special_instructions || '',
+  }));
   return {
-    diagnosis: cleanDiag,
-    medicines: [
-      {
-        dosage_form: 'Tab',
-        brand_name: 'Napa',
-        generic_name: 'Paracetamol',
-        strength: '500 mg',
-        schedule: '1+1+1',
-        meal_timing: 'After Meal',
-        duration: '5 Days',
-        special_instructions: 'জ্বর বা ব্যথা অনুভূত হলে সেব্য।',
-      },
-      {
-        dosage_form: 'Cap',
-        brand_name: 'Maxpro',
-        generic_name: 'Esomeprazole',
-        strength: '20 mg',
-        schedule: '1+0+1',
-        meal_timing: 'Before Meal',
-        duration: '14 Days',
-        special_instructions: 'খাবারের পূর্বে খালি পেটে সেব্য।',
-      },
-    ],
-    advice: [
-      'পর্যাপ্ত বিশ্রাম নিন ও প্রচুর কুসুম গরম পানি পান করুন।',
-      'সমস্যার উন্নতি না হলে পুনরায় পরামর্শ নিন।',
-    ],
+    diagnosis: data.diagnosis || cleanDiag,
+    medicines: sanitizedMeds,
+    advice: Array.isArray(data.advice) ? data.advice : [],
     source: 'ai_copilot',
   };
 }

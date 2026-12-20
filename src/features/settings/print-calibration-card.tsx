@@ -9,7 +9,7 @@
  * 4. Left and Right margin fine-tuning.
  * 5. Interactive live visual preview diagram of the paper layout.
  */
-import { FileText, Sliders, CheckCircle2, Ruler } from 'lucide-react';
+import { FileText, Sliders, Ruler } from 'lucide-react';
 import type { PaperSizePreset, Tenant } from '@/types/schema';
 import { getPaperDimensions } from '@/lib/prescriptionTheme';
 import { PadSimulationDiagram } from './pad-simulation-diagram';
@@ -35,10 +35,8 @@ export function PrintCalibrationCard({ tenant, onPatch }: PrintCalibrationCardPr
   const defaultHMargin = activePreset === 'a5' ? 8 : 14;
   const leftOffset = tenant.print_margin_left_mm ?? defaultHMargin;
   const rightOffset =
-    tenant.print_margin_right_mm != null && tenant.print_margin_right_mm > 8
+    tenant.print_margin_right_mm != null
       ? tenant.print_margin_right_mm
-      : tenant.print_margin_right_mm != null && tenant.print_margin_right_mm === 0
-      ? 0
       : (tenant.print_margin_left_mm ?? defaultHMargin);
   const hideHeader = tenant.hide_header_for_print === true;
   const hideFooter = tenant.hide_footer_for_print === true;
@@ -96,8 +94,11 @@ export function PrintCalibrationCard({ tenant, onPatch }: PrintCalibrationCardPr
                 type="number"
                 min={80}
                 max={400}
-                value={customWidth}
-                onChange={(e) => onPatch({ custom_paper_width_mm: Number(e.target.value) || 210 })}
+                value={tenant.custom_paper_width_mm ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onPatch({ custom_paper_width_mm: val === '' ? undefined : Number(val) });
+                }}
                 className="w-24 h-8 rounded-lg border border-slate-300 bg-white px-2.5 font-mono text-xs font-bold outline-none focus:border-teal-600"
               />
               <span className="text-slate-400 font-mono">মিমি</span>
@@ -108,8 +109,11 @@ export function PrintCalibrationCard({ tenant, onPatch }: PrintCalibrationCardPr
                 type="number"
                 min={100}
                 max={500}
-                value={customHeight}
-                onChange={(e) => onPatch({ custom_paper_height_mm: Number(e.target.value) || 297 })}
+                value={tenant.custom_paper_height_mm ?? ''}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  onPatch({ custom_paper_height_mm: val === '' ? undefined : Number(val) });
+                }}
                 className="w-24 h-8 rounded-lg border border-slate-300 bg-white px-2.5 font-mono text-xs font-bold outline-none focus:border-teal-600"
               />
               <span className="text-slate-400 font-mono">মিমি</span>

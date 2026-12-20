@@ -5,11 +5,13 @@
  * number of locally-pending records in Dexie awaiting cloud sync,
  * with a manual "Sync Now" trigger and background auto-sync scheduler.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { CircleCheck, CloudOff, CloudUpload, Loader2, RefreshCw } from 'lucide-react';
 
+import type { Table } from 'dexie';
 import { db, TABLE_NAMES } from '@/db/localDb';
+import { getCurrentTenantId } from '@/services/auth';
 import { runSync, startSyncScheduler, subscribeSyncState } from '@/services/syncEngine';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,10 +19,17 @@ import { Button } from '@/components/ui/button';
 function usePendingCount() {
   return useLiveQuery(
     async () => {
+      const tenantId = getCurrentTenantId();
+      if (!tenantId) return 0;
       const counts = await Promise.all(
         TABLE_NAMES.map(async (t) => {
           try {
-            return await db[t].where('sync_status').equals('pending').count();
+            const table = db[t] as unknown as Table<{ tenant_id: string; sync_status: string }, string>;
+            return await table
+              .where('sync_status')
+              .equals('pending')
+              .filter((r) => r.tenant_id === tenantId)
+              .count();
           } catch {
             return 0;
           }
@@ -34,19 +43,18 @@ function usePendingCount() {
 }
 
 function useOnlineStatus() {
-  const [online, setOnline] = useState(true);
-  useEffect(() => {
-    setOnline(navigator.onLine);
-    const up = () => setOnline(true);
-    const down = () => setOnline(false);
-    window.addEventListener('online', up);
-    window.addEventListener('offline', down);
-    return () => {
-      window.removeEventListener('online', up);
-      window.removeEventListener('offline', down);
-    };
-  }, []);
-  return online;
+  return useSyncExternalStore(
+    (cb) => {
+      window.addEventListener('online', cb);
+      window.addEventListener('offline', cb);
+      return () => {
+        window.removeEventListener('online', cb);
+        window.removeEventListener('offline', cb);
+      };
+    },
+    () => navigator.onLine,
+    () => true,
+  );
 }
 
 export function SyncStatusBadge() {

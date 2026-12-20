@@ -22,9 +22,11 @@ export interface AuthSession {
 export async function safePutTenant(tenant: Tenant): Promise<void> {
   try {
     await db.tenants.put(tenant);
-  } catch (err: any) {
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const name = err instanceof Error ? err.name : '';
     console.warn('Could not write tenant to local Dexie:', err);
-    if (err?.name === 'QuotaExceededError' || err?.message?.includes('backing store')) {
+    if (name === 'QuotaExceededError' || msg.includes('backing store')) {
       console.error('Browser storage quota reached. Please free disk space on drive C:.');
     }
   }
@@ -36,7 +38,7 @@ export async function safePutTenant(tenant: Tenant): Promise<void> {
 export async function safeGetTenant(tenantId: string): Promise<Tenant | undefined> {
   try {
     return await db.tenants.get(tenantId);
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.warn('Could not read tenant from local Dexie:', err);
     return undefined;
   }
@@ -96,7 +98,7 @@ export async function getActiveTenantAiConfig(): Promise<{
 }> {
   try {
     const tid = getCurrentTenantId();
-    const tenant = (await db.tenants.get(tid)) || (await db.tenants.toCollection().first());
+    const tenant = await db.tenants.get(tid);
     return {
       ai_api_key: tenant?.ai_api_key,
       nvidia_api_key: tenant?.nvidia_api_key,

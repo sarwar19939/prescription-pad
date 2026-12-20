@@ -17,7 +17,7 @@ export interface DrugGuideline {
 const DRUG_GUIDELINE_DATABASE: DrugGuideline[] = [
   // 1. PPIs / Antacids (Omeprazole, Esomeprazole, Pantoprazole, Rabeprazole, Dexlansoprazole)
   {
-    genericMatch: 'prazole|seclo|maxpro|sergel|finix|pantodac|nexum|esomeprazole|omeprazole|pantoprazole|rabeprazole',
+    genericMatch: 'prazole|seclo|maxpro|sergel|finix|nexum|pantonix|esomeprazole|omeprazole|pantoprazole|rabeprazole',
     indication: 'গ্যাস্ট্রিক আলসার, বুকজ্বালা, এসিডিটি ও অ্যাসিড রিফ্লাক্স (GERD & Peptic Ulcer)',
     whenToTake: 'খাবারের ৩০ থেকে ৬০ মিনিট পূর্বে খালি পেটে (সকাল ও রাতে)',
     howToTake: 'সম্পূর্ণ পানি দিয়ে ক্যাপসুল/ট্যাবলেট গিলে খাবেন, চিবানো বা গুঁড়ো করা যাবে না।',
@@ -77,7 +77,7 @@ const DRUG_GUIDELINE_DATABASE: DrugGuideline[] = [
   },
   // 7. Antihistamines & Montelukast
   {
-    genericMatch: 'montelukast|monas|provair|fexofenadine|fexo|bilastine|cetirizine|desloratadine|rupatadine|alavert|bila',
+    genericMatch: 'montelukast|monas|provair|fexofenadine|fexo|bilastine|cetirizine|desloratadine|rupatadine|alavert|bilasta',
     indication: 'অ্যালার্জিজনিত সর্দি, হাঁচি, ত্বকের চুলকানি ও শ্বাসকষ্ট প্রতিরোধ (Allergic Rhinitis & Asthma)',
     whenToTake: 'প্রতিদিন সন্ধ্যায় অথবা রাতে শোবার পূর্বে',
     howToTake: 'পানি দিয়ে সেব্য। মন্টেলুকাস্ট প্রতিদিন নির্দিষ্ট সময়ে নিয়মিত চালিয়ে যাওয়া জরুরি।',
@@ -87,12 +87,12 @@ const DRUG_GUIDELINE_DATABASE: DrugGuideline[] = [
   },
   // 8. Antibiotics
   {
-    genericMatch: 'azithromycin|zithrin|cefixime|cef-3|ciprofloxacin|ciprocin|amoxicillin|moxaclav|clavamox|ceftriaxone|cefuroxime|kilbac|furocef',
+    genericMatch: 'azithromycin|zithrin|zimax|cefixime|cef-3|ciprofloxacin|ciprocin|amoxicillin|moxaclav|ceftriaxone|cefuroxime|kilbac|furocef',
     indication: 'ব্যাকটেরিয়াল সংক্রমণ (শ্বাসতন্ত্র, মূত্রনালী, কান, গলা ও টাইফয়েড সংক্রমণ)',
-    whenToTake: 'এজিথ্রোমাইসিন খাবারের ১ ঘণ্টা পূর্বে অথবা ২ ঘণ্টা পরে; সেফিক্সিম ও অন্যান্য খাবারের পরে',
-    howToTake: 'নির্দিষ্ট সময়ের ব্যবধান (যেমন প্রতি ১২ ঘণ্টা বা ২৪ ঘণ্টায়) কঠোরভাবে বজায় রেখে সেবন করুন।',
+    whenToTake: 'ওষুধভেদে ভিন্ন: এজিথ্রোমাইসিন দিনে ১ বার (খালি পেটে), অ্যামক্সিসিলিন দিনে ৩ বার, সেফিক্সিম/সেফিউরক্সিম দিনে ২ বার (ভরা পেটে)।',
+    howToTake: 'নির্দিষ্ট সময়ের ব্যবধান কঠোরভাবে বজায় রেখে সেবন করুন।',
     specialAdvice: 'উপসর্গ ভালো হয়ে গেলেও চিকিৎসকের নির্ধারিত পূর্ণ মেয়াদের অ্যান্টিবায়োটিক কোর্স শেষ করুন।',
-    standardSchedule: '1+0+1',
+    standardSchedule: '',
     standardMealTiming: 'After Meal',
   },
   // 9. Antiemetic / Prokinetic (Domperidone, Ondansetron)
@@ -127,7 +127,7 @@ const DRUG_GUIDELINE_DATABASE: DrugGuideline[] = [
   },
   // 12. Cough & Mucolytics
   {
-    genericMatch: 'ambroxol|ambrox|mucospas|bromhexine|butamirate|mirapex|dextromethorphan|adrylex',
+    genericMatch: 'ambroxol|ambrox|mucospas|bromhexine|butamirate|askorel|dextromethorphan|brofex',
     indication: 'বুকে জমা কফ তরল করা ও শুষ্ক খুসখুসে কাশি উপশম (Cough & Bronchial Secretion)',
     whenToTake: 'খাবারের পরে দিনে ২ থেকে ৩ বার',
     howToTake: 'সিরাপ খাওয়ার পর সাথে সাথে প্রচুর পানি পান করা উচিত নয়; তবে সারাদিনে পর্যাপ্ত উষ্ণ পানি পান করুন।',
@@ -137,7 +137,7 @@ const DRUG_GUIDELINE_DATABASE: DrugGuideline[] = [
   },
   // 13. Oral Rehydration & Zinc
   {
-    genericMatch: 'ors|zinc|saline|baby zinc|oral rehydration',
+    genericMatch: 'oral rehydration|ors saline|saline-n|baby zinc|zinc sulphate|zinc sulfate',
     indication: 'ডায়রিয়া, পাতলা পায়খানা ও পানিশূন্যতা প্রতিরোধ (Dehydration & Diarrhea)',
     whenToTake: 'প্রতিবার পাতলা পায়খানার পর পর্যাপ্ত পরিমাণে ওআরএস দ্রবণ',
     howToTake: 'আধ লিটার ফুটানো ঠাণ্ডা পানিতে পুরো ১ প্যাকেট স্যালাইন ভালোভাবে গুলিয়ে ১২ ঘণ্টার মধ্যে পান করুন।',
@@ -156,7 +156,7 @@ export function getDrugGuideline(medicineName?: string): DrugGuideline | null {
   const lower = medicineName.toLowerCase();
 
   for (const guide of DRUG_GUIDELINE_DATABASE) {
-    const regex = new RegExp(`(${guide.genericMatch})`, 'i');
+    const regex = new RegExp(`\\b(?:${guide.genericMatch})\\b`, 'i');
     if (regex.test(lower)) {
       return guide;
     }

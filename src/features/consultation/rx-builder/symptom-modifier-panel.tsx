@@ -42,46 +42,49 @@ export function SymptomModifierPanel({
   // Pre-fill states from existingText if available
   useEffect(() => {
     if (!existingText) return;
-    const lower = existingText.toLowerCase();
+    const t = setTimeout(() => {
+      const lower = existingText.toLowerCase();
 
-    // Check duration matches
-    const durations = config?.durations || UNIVERSAL_DURATIONS;
-    for (const d of durations) {
-      if (lower.includes(d.value.toLowerCase())) {
-        setSelectedDuration(d.value);
-        break;
-      }
-    }
-
-    // Check frequency matches
-    if (config?.frequencies) {
-      for (const f of config.frequencies) {
-        if (lower.includes(f.value.toLowerCase())) {
-          setSelectedFrequency(f.value);
+      // Check duration matches
+      const durations = config?.durations || UNIVERSAL_DURATIONS;
+      for (const d of durations) {
+        if (lower.includes(d.value.toLowerCase())) {
+          setSelectedDuration(d.value);
           break;
         }
       }
-    }
 
-    // Check character matches
-    if (config?.characters) {
-      for (const c of config.characters) {
-        if (lower.includes(c.value.toLowerCase())) {
-          setSelectedCharacter(c.value);
-          break;
+      // Check frequency matches
+      if (config?.frequencies) {
+        for (const f of config.frequencies) {
+          if (lower.includes(f.value.toLowerCase())) {
+            setSelectedFrequency(f.value);
+            break;
+          }
         }
       }
-    }
 
-    // Check location matches
-    if (config?.locations) {
-      for (const l of config.locations) {
-        if (lower.includes(l.value.toLowerCase())) {
-          setSelectedLocation(l.value);
-          break;
+      // Check character matches
+      if (config?.characters) {
+        for (const c of config.characters) {
+          if (lower.includes(c.value.toLowerCase())) {
+            setSelectedCharacter(c.value);
+            break;
+          }
         }
       }
-    }
+
+      // Check location matches
+      if (config?.locations) {
+        for (const l of config.locations) {
+          if (lower.includes(l.value.toLowerCase())) {
+            setSelectedLocation(l.value);
+            break;
+          }
+        }
+      }
+    }, 0);
+    return () => clearTimeout(t);
   }, [existingText, config]);
 
   // Compute live formatted result

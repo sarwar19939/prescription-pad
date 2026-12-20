@@ -12,7 +12,6 @@ import {
   Clock,
   HeartPulse,
   Plus,
-  Sparkles,
   X,
 } from 'lucide-react';
 import { db } from '@/db/localDb';
@@ -119,7 +118,11 @@ export function ClinicalCcSection({
   const handleRemoveItem = (index: number) => {
     const next = complaints.filter((_, i) => i !== index);
     updateComplaints(next);
-    if (activeModifier?.index === index) setActiveModifier(null);
+    if (activeModifier?.index === index) {
+      setActiveModifier(null);
+    } else if (typeof activeModifier?.index === 'number' && activeModifier.index > index) {
+      setActiveModifier({ ...activeModifier, index: activeModifier.index - 1 });
+    }
   };
 
   const handleAddCustom = (valOverride?: string) => {

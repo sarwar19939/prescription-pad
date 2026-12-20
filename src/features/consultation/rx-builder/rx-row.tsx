@@ -62,9 +62,19 @@ export function RxRow({
   const catalogEntry = useLiveQuery(
     async () => {
       const all = await db.medicine_catalog.where('brand_name').equals(item.brand_name).toArray();
-      return all.find((m) => m.strength === item.strength) ?? all[0];
+      const scoped = all.filter((m) => m.tenant_id === item.tenant_id);
+      const formNorm = (item.dosage_form || '').toLowerCase();
+      return (
+        scoped.find(
+          (m) =>
+            m.strength.toLowerCase() === (item.strength || '').toLowerCase() &&
+            (m.dosage_form || '').toLowerCase() === formNorm,
+        ) ??
+        scoped.find((m) => m.strength.toLowerCase() === (item.strength || '').toLowerCase()) ??
+        scoped[0]
+      );
     },
-    [item.brand_name, item.strength],
+    [item.brand_name, item.strength, item.dosage_form, item.tenant_id],
   );
   const warnings: SafetyWarning[] = checkMedicineWithCatalog(item, patient, catalogEntry);
 
@@ -158,12 +168,13 @@ export function RxRow({
       }
     }
 
-    // 4. Auto-fix subcutaneous injections (Insulin / GLP-1 / LMWH / "(SC)") mistakenly set to IV
+    // 4. Auto-fix subcutaneous injections (Insulin / GLP-1 / LMWH / "(SC)") only when route is unset
+    // (never overwrite an intentional doctor selection such as IV insulin in emergencies).
     if (
       genuineCat === 'injection' &&
       isSubcutaneousMedication(item.brand_name, item.generic_name, item.schedule, item.special_instructions)
     ) {
-      if (!item.route || item.route === 'শিরায় (IV)') {
+      if (!item.route) {
         updates.route = detectInjectionRoute(item.brand_name, item.generic_name, item.schedule, item.special_instructions);
       }
       if (item.schedule && /\(\s*s\.?\s*c\.?\s*\)/i.test(item.schedule)) {
@@ -209,12 +220,17 @@ export function RxRow({
       ? 'bg-indigo-100 text-indigo-900 border-indigo-300'
       : 'bg-slate-100 text-slate-700 border-slate-200';
 
+  const isNonOralDrop =
+    category === 'drops' &&
+    /eye|ear|nasal|ophth|otic|নাক|চোখ|কান/i.test(
+      `${item.route || ''} ${item.brand_name} ${item.generic_name || ''}`,
+    );
   const isLiquid =
-    category === 'syrup' ||
-    category === 'drops' ||
-    cleanForm === 'Syr' ||
-    cleanForm === 'Susp' ||
-    cleanForm === 'Drop';
+    !isNonOralDrop &&
+    (category === 'syrup' ||
+      cleanForm === 'Syr' ||
+      cleanForm === 'Susp' ||
+      cleanForm === 'Drop');
 
   const { dosageDetails, taperingLines } = formatSubcontinentRxLine(item);
 
@@ -257,6 +273,7 @@ export function RxRow({
             <option value="Cap">Cap</option>
             <option value="Syr">Syr</option>
             <option value="Susp">Susp</option>
+            <option value="Solution">Solution</option>
             <option value="Supp">Supp</option>
             <option value="Pessary">Pessary</option>
             <option value="Inj">Inj</option>
@@ -353,8 +370,8 @@ export function RxRow({
             </div>
           )}
 
-          {/* Meal Timing / Route: STRICTLY Oral gets Meal Timing, non-oral displays route */}
-          {category === 'oral_solid' ? (
+          {/* Meal Timing / Route: Oral solids & Insulin get Meal Timing; other non-oral shows route */}
+          {!profile.hideMealTiming ? (
             <select
               className="h-8 rounded-lg border border-slate-300 bg-white px-2.5 text-xs font-medium text-slate-800 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-500/30"
               value={item.meal_timing || 'After Meal'}

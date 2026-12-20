@@ -60,16 +60,28 @@ export default function PatientsPage() {
     .sort((a, b) => b.created_at.localeCompare(a.created_at));
 
   const handleDeletePatient = async () => {
-    if (!patientToDelete) return;
+    if (!patientToDelete || patientToDelete.tenant_id !== tenantId) return;
     setDeleting(true);
     try {
       await db.transaction(
         'rw',
         [db.patients, db.encounters, db.prescription_items, db.investigation_reports],
         async () => {
-          await db.prescription_items.where('patient_id').equals(patientToDelete.id).delete();
-          await db.encounters.where('patient_id').equals(patientToDelete.id).delete();
-          await db.investigation_reports.where('patient_id').equals(patientToDelete.id).delete();
+          await db.prescription_items
+            .where('patient_id')
+            .equals(patientToDelete.id)
+            .filter((r) => r.tenant_id === tenantId)
+            .delete();
+          await db.encounters
+            .where('patient_id')
+            .equals(patientToDelete.id)
+            .filter((r) => r.tenant_id === tenantId)
+            .delete();
+          await db.investigation_reports
+            .where('patient_id')
+            .equals(patientToDelete.id)
+            .filter((r) => r.tenant_id === tenantId)
+            .delete();
           await db.patients.delete(patientToDelete.id);
         },
       );
@@ -103,7 +115,7 @@ export default function PatientsPage() {
         />
       </div>
 
-      <div className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-xs">
+      <div className="overflow-x-auto rounded-2xl border border-slate-200/80 bg-white shadow-xs">
         <table className="w-full text-sm">
           <thead className="border-b border-slate-200 bg-slate-50 text-left text-slate-600">
             <tr>

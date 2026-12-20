@@ -6,16 +6,22 @@
 import { db } from '@/db/localDb';
 import { generateUUID } from '@/lib/uuid';
 import type { Patient, PrescriptionItem, Vitals } from '@/types/schema';
+import { getPatientAgeYears } from './dosingEngine';
 import {
   DISEASE_PROTOCOL_TEMPLATES,
   type DiseaseProtocolTemplate,
   type ProtocolMedicineDef,
 } from './protocolTemplatesData';
 
+function escapeRegex(str: string): string {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
 function parseWeight(vitals?: Partial<Vitals> | null): number | null {
   if (!vitals?.weight) return null;
   const match = String(vitals.weight).match(/[-+]?[0-9]*\.?[0-9]+/);
-  return match ? parseFloat(match[0]) : null;
+  const val = match ? parseFloat(match[0]) : null;
+  return val !== null && val > 0 && val <= 250 ? val : null;
 }
 
 /**
@@ -39,7 +45,7 @@ export function matchProtocolsForDiagnosis(diagnoses?: string[] | null): Disease
         // Strict boundary: Short abbreviations (<=3 chars like "ra", "oa", "dm", "sle", "uti")
         // MUST only match as an exact whole word to prevent "rash" matching "ra" (Rheumatoid Arthritis)
         if (k.length <= 3) {
-          const wordRegex = new RegExp(`(^|[^a-z0-9])${k}([^a-z0-9]|$)`, 'i');
+          const wordRegex = new RegExp(`(^|[^a-z0-9])${escapeRegex(k)}([^a-z0-9]|$)`, 'i');
           return wordRegex.test(diag);
         }
 
@@ -64,17 +70,23 @@ export function adaptMedicineForPatient(
   encounterId: string,
   weightKg: number | null,
 ): PrescriptionItem {
-  const patientAge = patient?.age ?? 30;
+  const patientAge = getPatientAgeYears(patient);
   const isPediatric = patientAge < 12;
+  const missingPedBlock = isPediatric && !med.pediatric;
   const usePed = isPediatric && med.pediatric ? med.pediatric : med.adult;
 
-  let finalStrength = usePed.strength;
-  let finalSchedule = usePed.schedule;
-  let finalInstructions = usePed.special_instructions;
+  let finalStrength = missingPedBlock ? 'ওজন অনুযায়ী' : usePed.strength;
+  const finalSchedule = missingPedBlock ? 'শিশু ডোজ যাচাই করুন' : usePed.schedule;
+  let finalInstructions = missingPedBlock
+    ? `⚠️ শিশু ডোজ যাচাই করুন (অ্যাডাল্ট ডোজ স্বয়ংক্রিয়ভাবে বসানো হয়নি)`
+    : usePed.special_instructions;
 
-  // Weight-based calculation for pediatric liquid dosing
+  // Weight-based calculation for pediatric liquid dosing (capped against adult strength max if known)
   if (isPediatric && med.pediatric?.perKgDoseMg && weightKg !== null && med.pediatric.concentrationMgPerMl) {
-    const doseMg = Math.round(weightKg * med.pediatric.perKgDoseMg);
+    const rawDoseMg = Math.round(weightKg * med.pediatric.perKgDoseMg);
+    const adultMaxMatch = (med.adult.strength || '').match(/(\d+(?:\.\d+)?)\s*mg/i);
+    const maxMg = adultMaxMatch ? parseFloat(adultMaxMatch[1]) : 1000;
+    const doseMg = Math.min(rawDoseMg, maxMg);
     const ml = Math.round((doseMg / med.pediatric.concentrationMgPerMl) * 10) / 10;
     finalStrength = `${med.pediatric.concentrationMgPerMl * 5}mg/5ml`;
     finalInstructions = `ওজনভিত্তিক মাত্রা (${weightKg} কেজি): প্রতিবারে ~${ml} মিলি (${doseMg} মি.গ্রা.)`;
@@ -135,7 +147,7 @@ export async function applyProtocolToEncounter(
   let skipped = 0;
 
   for (const med of template.medicines) {
-    const isPediatric = (patient?.age ?? 30) < 12 || (weightKg !== null && weightKg <= 35);
+    const isPediatric = getPatientAgeYears(patient) < 12;
     const usePed = isPediatric && med.pediatric ? med.pediatric : med.adult;
     const key = `${med.brand_name.toLowerCase().trim()}|${usePed.dosage_form.toLowerCase().trim()}`;
     if (existingKeys.has(key)) {

@@ -7,18 +7,13 @@ export const CARDIO_HEART_PROTOCOLS: DiseaseProtocolTemplate[] = [
     titleBn: 'রক্তে অতিরিক্ত কোলেস্টেরল ও চর্বি',
     category: 'Cardiovascular & Vaso',
     diagnosisMatch: ['dyslipidemia', 'cholesterol', 'হাই কোলেস্টেরল', 'high ldl', 'hyperlipidemia'],
-    description: 'High/moderate-intensity HMG-CoA reductase inhibitor (Statin) therapy.',
-    descriptionBn: 'হৃদরোগের ঝুঁকি কমাতে স্ট্যাটিন থেরাপি ও তেলমুক্ত খাদ্যতালিকা।',
+    description: 'Moderate/high-intensity HMG-CoA reductase inhibitor (Statin) — single statin only.',
+    descriptionBn: 'হৃদরোগের ঝুঁকি কমাতে স্ট্যাটিন থেরাপি (যেকোনো একটি) ও তেলমুক্ত খাদ্যতালিকা।',
     medicines: [
       {
         brand_name: 'Atova',
         generic_name: 'Atorvastatin',
-        adult: { dosage_form: 'Tab', strength: '20 mg', schedule: '0+0+1', meal_timing: 'After Meal', duration: '30-90 Days', special_instructions: 'রাতে খাবারের পর ১টি নিয়মিত সেব্য।' },
-      },
-      {
-        brand_name: 'Lipicon',
-        generic_name: 'Rosuvastatin',
-        adult: { dosage_form: 'Tab', strength: '10 mg', schedule: '0+0+1', meal_timing: 'After Meal', duration: '30 Days', special_instructions: 'রাতে ১টি।' },
+        adult: { dosage_form: 'Tab', strength: '20 mg', schedule: '0+0+1', meal_timing: 'After Meal', duration: '30-90 Days', special_instructions: 'রাতে খাবারের পর ১টি নিয়মিত সেব্য (অন্য কোনো স্ট্যাটিনের সাথে একসাথে নয়)।' },
       },
     ],
     adviceBn: [

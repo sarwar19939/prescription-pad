@@ -4,7 +4,7 @@
  * Non-blocking status banner in EncounterPad displaying background audio extraction
  * progress, extracted clinical summary counts, audio download, and 1-click Undo.
  */
-import { useEffect, useState } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import {
   AlertCircle,
   CheckCircle2,
@@ -23,15 +23,12 @@ import {
 import { Button } from '@/components/ui/button';
 
 export function ScribeStatusBanner({ encounterId }: { encounterId: string }) {
-  const [job, setJob] = useState<ScribeBackgroundJob | undefined>(() => getScribeJob(encounterId));
+  const job = useSyncExternalStore(
+    subscribeScribeJob,
+    () => getScribeJob(encounterId),
+    () => undefined,
+  );
   const [undoing, setUndoing] = useState(false);
-
-  useEffect(() => {
-    setJob(getScribeJob(encounterId));
-    return subscribeScribeJob(() => {
-      setJob(getScribeJob(encounterId));
-    });
-  }, [encounterId]);
 
   if (!job || job.status === 'idle') return null;
 

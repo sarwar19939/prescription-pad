@@ -9,8 +9,8 @@
  * 4. Frequency selector (দিনে ৩ বার, দিনে ২ বার, দিনে ১ বার, SOS)
  * 5. Meal timing & duration
  */
-import { useEffect, useState } from 'react';
-import { Droplets, Sparkles, Utensils } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Sparkles } from 'lucide-react';
 import { toBengaliNumerals } from '@/lib/prescriptionFormatters';
 import type { MealTiming, Patient, PrescriptionItem } from '@/types/schema';
 import { SmoothInput } from '@/components/ui/smooth-input';
@@ -142,17 +142,23 @@ export function LiquidDosingPanel({
   const [amount, setAmount] = useState<string>(parsed.amount);
   const [unit, setUnit] = useState<LiquidUnit>(parsed.unit);
   const [frequency, setFrequency] = useState<string>(parsed.frequency);
+  const amountTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  // Synchronize initial schedule if empty or old raw 1+1+1
+  useEffect(() => () => {
+    if (amountTimerRef.current) clearTimeout(amountTimerRef.current);
+  }, []);
+
+  // Synchronize initial schedule ONLY if empty or legacy raw 1+1+1 (never re-trigger on already formatted strings)
   useEffect(() => {
+    const rawSched = (item.schedule || '').trim();
+    const alreadyFormatted = /চামচ|মি\.লি\.|ফোঁটা/.test(rawSched);
     const isOldStyle =
-      !item.schedule ||
-      /^(1\+1\+1|1\+0\+1|1\+0\+0|0\+0\+1|1\+1|1\+1\+1\+1)$/.test(item.schedule.trim()) ||
-      item.schedule.includes('SOS');
+      !rawSched ||
+      /^(1\+1\+1|1\+0\+1|1\+0\+0|0\+0\+1|1\+1|1\+1\+1\+1|sos)$/i.test(rawSched);
 
-    if (isOldStyle) {
+    if (!alreadyFormatted && isOldStyle) {
       const generated = buildLiquidSchedule(parsed.amount, parsed.unit, parsed.frequency);
-      if (generated !== item.schedule) {
+      if (generated !== rawSched) {
         onUpdate({
           schedule: generated,
           meal_timing: item.meal_timing || 'After Meal',
@@ -160,7 +166,7 @@ export function LiquidDosingPanel({
         });
       }
     }
-  }, [item.id, item.schedule, parsed.amount, parsed.unit, parsed.frequency]);
+  }, [item.id, item.schedule, item.meal_timing, item.duration, parsed.amount, parsed.unit, parsed.frequency, onUpdate]);
 
   const applyDose = (newAmt: string, newUnit: LiquidUnit, newFreq: string) => {
     setAmount(newAmt);
@@ -210,7 +216,10 @@ export function LiquidDosingPanel({
             onChange={(e) => {
               const val = e.target.value;
               setAmount(val);
-              applyDose(val, unit, frequency);
+              if (amountTimerRef.current) clearTimeout(amountTimerRef.current);
+              amountTimerRef.current = setTimeout(() => {
+                applyDose(val, unit, frequency);
+              }, 300);
             }}
             placeholder="1"
             className="h-8 w-14 rounded-lg border border-sky-300 bg-white px-1.5 text-center font-bold text-sky-950 text-xs outline-none focus:border-sky-600 focus:ring-1 focus:ring-sky-500/30"

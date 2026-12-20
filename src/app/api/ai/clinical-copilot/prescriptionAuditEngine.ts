@@ -31,19 +31,20 @@ export function auditPrescriptionContradictions(ctx: AuditContext): {
 
   const contradictions: PrescriptionContradiction[] = [];
 
-  // Check A: NSAID with PUD / Gastric History or CKD
-  const hasNsaid = /ketorolac|torax|rolac|naproxen|anflam|diclofenac|aceclofenac|flexi|meloxicam|ibuprofen/i.test(medsText);
+  // Check A: NSAID with PUD / Gastric History, CKD, Aspirin/Anticoagulant, or Dengue
+  const hasNsaid = /\b(ketorolac|torax|rolac|naproxen|napryn|anflam|diclofenac|clofenac|aceclofenac|flexi|meloxicam|ibuprofen|etoricoxib|celecoxib|indomethacin|piroxicam|mefenamic)\b/i.test(medsText);
   const hasGastricOrPud = /pud|peptic|ulcer|gastritis|gerd|আলসার|গ্যাস্ট্রিক/i.test(condText);
   const hasCkd = /ckd|kidney|renal|ক্রিয়েটিনিন/i.test(condText);
-  const hasAspirinInDh = /aspirin|clopidogrel|ecospirin|lopirel/i.test(dhText);
+  const hasDengue = /dengue|ডেঙ্গু/i.test(condText);
+  const hasAspirinInDh = /\b(aspirin|clopidogrel|ecosprin|carva|anclog|plagrin|lopirel|warfarin|rivaroxaban|apixaban|heparin|enoxaparin|clexane)\b/i.test(dhText);
 
-  if (hasNsaid && (hasGastricOrPud || hasAspirinInDh)) {
+  if (hasNsaid && (hasGastricOrPud || hasAspirinInDh || hasDengue)) {
     contradictions.push({
       severity: 'critical',
-      medicine: 'ব্যথানাশক ওষুধ (NSAID / Ketorolac / Naproxen)',
-      issue: 'রোগীর পেপটিক আলসার/গ্যাস্ট্রিকের ইতিহাস অথবা অ্যাসপিরিন সেবনের ড্রাগ হিস্ট্রি রয়েছে।',
-      clinical_danger: 'তীব্র গ্যাস্ট্রোইনটেস্টাইনাল রক্তক্ষরণ (GI Bleeding) এবং পারফোরেশনের উচ্চ ঝুঁকি!',
-      recommendation: 'ব্যথানাশক পরিবর্তন করে নিরাপদ প্যারাসিটামল (Tab. Napa Extend 665mg) দিন এবং অবশ্যই সাথে PPI (Cap. Maxpro 20mg) নিশ্চিত করুন।',
+      medicine: 'ব্যথানাশক ওষুধ (NSAID)',
+      issue: hasDengue ? 'ডেঙ্গু সন্দেহে NSAID মারাত্মক ঝুঁকিপূর্ণ।' : 'রোগীর পেপটিক আলসার/গ্যাস্ট্রিকের ইতিহাস অথবা অ্যাসপিরিন/অ্যান্টিকোয়াগুল্যান্ট ড্রাগ হিস্ট্রি রয়েছে।',
+      clinical_danger: 'তীব্র গ্যাস্ট্রোইনটেস্টাইনাল রক্তক্ষরণ (GI Bleeding) বা হেমোরেজিক ঝুঁকি!',
+      recommendation: 'ব্যথানাশক পরিবর্তন করে নিরাপদ প্যারাসিটামল (Tab. Napa 500mg) বিবেচনা করুন।',
     });
   }
 
@@ -58,7 +59,7 @@ export function auditPrescriptionContradictions(ctx: AuditContext): {
   }
 
   // Check B: Beta-Blocker in Bronchial Asthma
-  const hasBetaBlocker = /propranolol|indever|bisoprolol|bisocor|carvedilol|atenolol|nebivolol/i.test(medsText);
+  const hasBetaBlocker = /\b(propranolol|indever|bisoprolol|bisocor|bislol|carvedilol|atenolol|metoprolol|labetalol|nebivolol)\b/i.test(medsText);
   const hasAsthma = /asthma|copd|wheez|শ্বাসকষ্ট|হাঁপানি/i.test(condText);
 
   if (hasBetaBlocker && hasAsthma) {
@@ -72,8 +73,8 @@ export function auditPrescriptionContradictions(ctx: AuditContext): {
   }
 
   // Check C: Penicillin / Beta-lactam Allergy
-  const hasPenicillinAllergy = allergies.some((a) => /penicillin|amoxicillin|ampicillin|beta-lactam|পেনিসিলিন/i.test(a));
-  const hasPenicillinOrCeph = /amoxicillin|moxaclav|augmentin|furoclav|cefixime|ceftriaxone|cefuroxime|kilbac/i.test(medsText);
+  const hasPenicillinAllergy = allergies.some((a) => /penicillin|amoxicillin|ampicillin|fluclox|beta-lactam|পেনিসিলিন/i.test(a));
+  const hasPenicillinOrCeph = /\b(amoxicillin|moxaclav|moxacil|flucloxacillin|flupen|tyclav|a-clav|cefixime|cef-3|kilmax|triocim|ceftriaxone|ceftron|cefuroxime|kilbac|curocef|furocef|cerox-a|fimoxyl)\b/i.test(medsText);
 
   if (hasPenicillinAllergy && hasPenicillinOrCeph) {
     contradictions.push({
@@ -86,7 +87,7 @@ export function auditPrescriptionContradictions(ctx: AuditContext): {
   }
 
   // Check D: NSAID without Gastroprotection (PPI)
-  const hasPpi = /omeprazole|seclo|esomeprazole|maxpro|sergel|pantoprazole|pantodac|rabeprazole/i.test(medsText);
+  const hasPpi = /\b(omeprazole|seclo|losectil|proceptin|esomeprazole|maxpro|sergel|nexum|pantoprazole|pantonix|trupan|rabeprazole|finix)\b/i.test(medsText);
   if (hasNsaid && !hasPpi && currentMeds.length > 0) {
     contradictions.push({
       severity: 'warning',
@@ -97,8 +98,8 @@ export function auditPrescriptionContradictions(ctx: AuditContext): {
     });
   }
 
-  // Check E: Pediatric safety (Ciprofloxacin under 18 years)
-  const hasQuinolone = /ciprofloxacin|neofloxin|levofloxacin|moxifloxacin/i.test(medsText);
+  // Check E: Pediatric safety (Fluoroquinolone under 18 years)
+  const hasQuinolone = /\b(ciprofloxacin|ciprocin|neofloxin|levofloxacin|levostar|levomax|moxifloxacin|ofloxacin|norfloxacin|gatifloxacin|gemifloxacin)\b/i.test(medsText);
   if (hasQuinolone && patientAge < 18) {
     contradictions.push({
       severity: 'warning',
@@ -109,14 +110,25 @@ export function auditPrescriptionContradictions(ctx: AuditContext): {
     });
   }
 
+  // Check F: Clopidogrel + Omeprazole/Esomeprazole reduced antiplatelet efficacy
+  if (/\b(clopidogrel|anclog|plagrin|lopirel)\b/i.test(`${medsText} ${dhText}`) && /\b(omeprazole|seclo|esomeprazole|maxpro|sergel|nexum)\b/i.test(medsText)) {
+    contradictions.push({
+      severity: 'warning',
+      medicine: 'Clopidogrel + Omeprazole/Esomeprazole',
+      issue: 'CYP2C19 ইন্টারঅ্যাকশনের কারণে Clopidogrel-এর কার্যকারিতা কমে যেতে পারে।',
+      clinical_danger: 'স্টেন্ট থ্রম্বোসিস বা কার্ডিওভাসকুলার ইভেন্টের ঝুঁকি।',
+      recommendation: 'Omeprazole/Esomeprazole-এর বদলে Pantoprazole (Pantonix) বিবেচনা করুন।',
+    });
+  }
+
   const auditStatus: 'clean' | 'warnings_found' = contradictions.length > 0 ? 'warnings_found' : 'clean';
   let auditSummary = '';
   if (currentMeds.length === 0) {
-    auditSummary = 'প্রেসক্রিপশনে এখনো কোনো ওষুধ যোগ করা হয়নি। রোগ নির্ণয় অনুযায়ী নিচে প্রয়োজনীয় ওষুধ সাজেস্ট করা হলো।';
+    auditSummary = 'প্রেসক্রিপশনে এখনো কোনো ওষুধ যোগ করা হয়নি — অডিট প্রযোজ্য নয়।';
   } else if (contradictions.length > 0) {
-    auditSummary = `⚠️ প্রেসক্রিপশন অডিটে ${contradictions.length}টি অসঙ্গতি ও ড্রাগ কন্ট্রাডিকশন শনাক্ত হয়েছে। রোগীর নিরাপত্তার স্বার্থে পর্যালোচনা করুন।`;
+    auditSummary = `⚠️ প্রাথমিক রুল-ভিত্তিক অডিটে ${contradictions.length}টি সম্ভাব্য ঝুঁকি শনাক্ত হয়েছে। চূড়ান্ত সিদ্ধান্তে চিকিৎসকের যাচাই আবশ্যক।`;
   } else {
-    auditSummary = '✅ প্রেসক্রিপশন অডিট সম্পন্ন: সকল ওষুধ রোগীর বয়স, ওজন, ড্রাগ হিস্ট্রি, ক্রনিক রোগ ও রিপোর্টের সাথে শতভাগ নিরাপদ ও সামঞ্জস্যপূর্ণ।';
+    auditSummary = 'প্রাথমিক অ্যালার্জি ও প্রধান কন্ট্রাইন্ডিকেশন চেক সম্পন্ন (কোনো প্রধান অসঙ্গতি পাওয়া যায়নি; তবে পূর্ণাঙ্গ DDI, কিডনি/লিভার ডোজ ও গর্ভাবস্থা চিকিৎসককে যাচাই করতে হবে)।';
   }
 
   return { contradictions, auditStatus, auditSummary };

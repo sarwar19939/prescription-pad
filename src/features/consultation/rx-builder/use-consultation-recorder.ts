@@ -12,6 +12,28 @@ export function formatAudioTimer(seconds: number): string {
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
 }
 
+interface SpeechRecognitionResultLike {
+  isFinal: boolean;
+  0?: { transcript?: string };
+}
+
+interface SpeechRecognitionEventLike {
+  resultIndex: number;
+  results: ArrayLike<SpeechRecognitionResultLike>;
+}
+
+interface SpeechRecognitionLike {
+  continuous: boolean;
+  interimResults: boolean;
+  lang: string;
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike;
+
 export function useConsultationRecorder(lang: 'bn-BD' | 'en-US') {
   const [recordingState, setRecordingState] = useState<'idle' | 'recording' | 'paused'>('idle');
   const [elapsedSec, setElapsedSec] = useState(0);
@@ -24,19 +46,39 @@ export function useConsultationRecorder(lang: 'bn-BD' | 'en-US') {
   const mediaStreamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
-  const recognitionRef = useRef<any>(null);
+  const restartTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const audioUrlRef = useRef<string | null>(null);
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
   const finalTranscriptRef = useRef<string>('');
   const isListeningRef = useRef(false);
 
   useEffect(() => {
+    audioUrlRef.current = audioUrl;
+  }, [audioUrl]);
+
+  useEffect(() => {
     return () => {
       if (timerRef.current) clearInterval(timerRef.current);
-      if (audioUrl) URL.revokeObjectURL(audioUrl);
+      if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+      isListeningRef.current = false;
+      try { recognitionRef.current?.stop(); } catch {}
+      try {
+        if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+          mediaRecorderRef.current.stop();
+        }
+      } catch {}
+      mediaStreamRef.current?.getTracks().forEach((t) => t.stop());
+      mediaStreamRef.current = null;
+      if (audioUrlRef.current) URL.revokeObjectURL(audioUrlRef.current);
     };
   }, []);
 
   const stopSilentRecognition = () => {
     isListeningRef.current = false;
+    if (restartTimerRef.current) {
+      clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
     try {
       recognitionRef.current?.stop();
     } catch {}
@@ -44,8 +86,11 @@ export function useConsultationRecorder(lang: 'bn-BD' | 'en-US') {
 
   const startSilentRecognition = () => {
     if (typeof window === 'undefined') return;
-    const SpeechRecognition =
-      (window as any).SpeechRecognition || (window as any).webkitSpeechRecognition;
+    const win = window as unknown as {
+      SpeechRecognition?: SpeechRecognitionCtor;
+      webkitSpeechRecognition?: SpeechRecognitionCtor;
+    };
+    const SpeechRecognition = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!SpeechRecognition) return;
 
     try {
@@ -57,7 +102,7 @@ export function useConsultationRecorder(lang: 'bn-BD' | 'en-US') {
     recognition.interimResults = true;
     recognition.lang = lang;
 
-    recognition.onresult = (event: any) => {
+    recognition.onresult = (event: SpeechRecognitionEventLike) => {
       let finalPart = '';
       let interimPart = '';
       for (let i = event.resultIndex; i < event.results.length; ++i) {
@@ -71,7 +116,8 @@ export function useConsultationRecorder(lang: 'bn-BD' | 'en-US') {
 
     recognition.onend = () => {
       if (isListeningRef.current) {
-        setTimeout(() => {
+        if (restartTimerRef.current) clearTimeout(restartTimerRef.current);
+        restartTimerRef.current = setTimeout(() => {
           if (isListeningRef.current) {
             try {
               recognition.start();
@@ -141,10 +187,12 @@ export function useConsultationRecorder(lang: 'bn-BD' | 'en-US') {
       mediaRecorderRef.current = recorder;
       setRecordingState('recording');
 
+      if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = setInterval(() => setElapsedSec((p) => p + 1), 1000);
       isListeningRef.current = true;
       startSilentRecognition();
     } catch (err) {
+      cleanupMedia();
       alert(`Microphone access failed: ${err instanceof Error ? err.message : String(err)}`);
     }
   };
@@ -159,6 +207,7 @@ export function useConsultationRecorder(lang: 'bn-BD' | 'en-US') {
       setRecordingState('paused');
     } else if (recordingState === 'paused' && rec.state === 'paused') {
       rec.resume();
+      if (timerRef.current) clearInterval(timerRef.current);
       timerRef.current = setInterval(() => setElapsedSec((p) => p + 1), 1000);
       isListeningRef.current = true;
       startSilentRecognition();
@@ -191,6 +240,9 @@ export function useConsultationRecorder(lang: 'bn-BD' | 'en-US') {
     setAudioUrl(URL.createObjectURL(file));
     setAudioName(file.name);
     setElapsedSec(0);
+    finalTranscriptRef.current = '';
+    setTranscript('');
+    e.target.value = '';
   };
 
   const updateTranscript = (val: string) => {

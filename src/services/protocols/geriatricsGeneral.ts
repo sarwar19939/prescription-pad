@@ -160,22 +160,22 @@ export const GERIATRICS_GENERAL_PROTOCOLS: DiseaseProtocolTemplate[] = [
   },
   {
     id: 'post-stroke-rehab-spasticity',
-    title: 'Post-Stroke Hemiplegia & Spasticity Rehabilitation Support',
-    titleBn: 'স্ট্রোক পরবর্তী অবশ অঙ্গের পুনর্বাসন ও মাংসপেশির শক্ত ভাব',
+    title: 'Post-Ischemic Stroke Hemiplegia & Spasticity Rehab (Rule out Hemorrhage first)',
+    titleBn: 'ইস্কেমিক স্ট্রোক পরবর্তী পুনর্বাসন (CT Scan-এ রক্তক্ষরণ না থাকলে)',
     category: 'Neurology & Psychiatry',
-    diagnosisMatch: ['post stroke', 'stroke rehab', 'স্ট্রোক', 'hemiplegia spasticity'],
-    description: 'Muscle relaxant (Baclofen) for tone control + antiplatelet secondary prevention + physiotherapy.',
-    descriptionBn: 'পেশির নমনীয়তায় ব্যাকলোফেন, স্ট্রোক প্রতিরোধে অ্যাসপিরিন ও ফিজিওথেরাপি।',
+    diagnosisMatch: ['ischemic stroke rehab', 'post ischemic stroke', 'hemiplegia spasticity'],
+    description: 'Start low-dose Baclofen in elderly; antiplatelet ONLY after CT excludes hemorrhagic stroke.',
+    descriptionBn: 'পেশির নমনীয়তায় কম মাত্রার ব্যাকলোফেন; CT Scan-এ রক্তক্ষরণমুক্ত নিশ্চিত হলেই অ্যাসপিরিন।',
     medicines: [
       {
         brand_name: 'Baclof',
         generic_name: 'Baclofen',
-        adult: { dosage_form: 'Tab', strength: '10 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '60 Days', special_instructions: 'খাবারের পর সকাল ও রাতে সেব্য।' },
+        adult: { dosage_form: 'Tab', strength: '5 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '30 Days', special_instructions: 'বয়স্কদের কম মাত্রা (৫ মিগ্রা) দিয়ে শুরু করে ধীরে ধীরে সমন্বয় করুন।' },
       },
       {
         brand_name: 'Ecosprin',
-        generic_name: 'Aspirin (Enteric Coated)',
-        adult: { dosage_form: 'Tab', strength: '75 mg', schedule: '0+1+0', meal_timing: 'After Meal', duration: 'Long term', special_instructions: 'দুপুরে ভরা পেটে নিয়মিত।' },
+        generic_name: 'Aspirin (Enteric Coated — ONLY ischemic stroke)',
+        adult: { dosage_form: 'Tab', strength: '75 mg', schedule: '0+1+0', meal_timing: 'After Meal', duration: 'Long term', special_instructions: 'শুধু ইস্কেমিক স্ট্রোক নিশ্চিত হলে দুপুরে ভরা পেটে; হেমোরেজিক স্ট্রোকে নিষিদ্ধ।' },
       },
     ],
     adviceBn: [

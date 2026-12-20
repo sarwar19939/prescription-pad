@@ -7,13 +7,13 @@ import { format } from 'date-fns';
 export function toDateKey(value?: string | null): string {
   if (!value || typeof value !== 'string') return '';
   const trimmed = value.trim();
-  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
-  if (match) return match[1];
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
   const d = new Date(trimmed);
   if (!isNaN(d.getTime())) {
     return format(d, 'yyyy-MM-dd');
   }
-  return '';
+  const match = trimmed.match(/^(\d{4}-\d{2}-\d{2})/);
+  return match ? match[1] : '';
 }
 
 /**

@@ -5,6 +5,7 @@
  */
 import type { PrescriptionItem } from '@/types/schema';
 import { getActiveTenantAiConfig } from './auth';
+import { getAiRequestHeaders } from './aiAuthHeader';
 
 export interface ClinicalVisionResult {
   observed_features: string[];
@@ -41,11 +42,15 @@ export async function analyzeClinicalPhoto(
   const mimeType = mimeTypeMatch ? mimeTypeMatch[1] : 'image/jpeg';
   const rawBase64 = base64DataUrl.replace(/^data:[^;]+;base64,/, '');
   const aiCfg = await getActiveTenantAiConfig();
+  const headers = await getAiRequestHeaders();
 
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 35000);
   try {
     const res = await fetch('/api/ai/clinical-copilot', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      signal: controller.signal,
+      headers,
       body: JSON.stringify({
         action: 'analyze_image',
         payload: {
@@ -61,7 +66,7 @@ export async function analyzeClinicalPhoto(
     });
 
     if (!res.ok) {
-      const errBody = await res.text();
+      const errBody = await res.text().catch(() => '');
       return {
         observed_features: [`সার্ভিস সাড়া দেয়নি (${res.status})`],
         differential_diagnoses: [],
@@ -74,15 +79,17 @@ export async function analyzeClinicalPhoto(
     }
 
     return (await res.json()) as ClinicalVisionResult;
-  } catch (err: any) {
+  } catch (err: unknown) {
     return {
       observed_features: ['নেটওয়ার্ক সমস্যা বা সার্ভার কানেকশন ত্রুটি'],
       differential_diagnoses: [],
       primary_diagnosis: 'AI ভিশন সার্ভিস ত্রুটি',
       recommended_workup: ['পুনরায় চেষ্টা করুন।'],
       suggested_treatment: { medicines: [], advice: [] },
-      safety_warnings: [err?.message || 'অপ্রত্যাশিত নেটওয়ার্ক ত্রুটি'],
+      safety_warnings: [err instanceof Error ? err.message : 'অপ্রত্যাশিত নেটওয়ার্ক ত্রুটি'],
       ai_provider: 'network_fallback',
     };
+  } finally {
+    clearTimeout(timer);
   }
 }

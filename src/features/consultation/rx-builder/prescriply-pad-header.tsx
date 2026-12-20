@@ -5,7 +5,7 @@
  * Supports custom clinic logo, visiting hours, theme accents,
  * degree title paragraph wrapping, customizable font sizes, and layout alignments.
  */
-import { Clock, Phone, ShieldCheck, User } from 'lucide-react';
+import { Clock, ShieldCheck, User } from 'lucide-react';
 import type { Encounter, Patient, Tenant } from '@/types/schema';
 import { safeFormatDate } from '@/lib/dateUtils';
 import { formatPatientAge } from '@/lib/prescriptionFormatters';
@@ -55,7 +55,7 @@ export function PrescriplyPadHeader({
   const logoPosition = tenant?.logo_position || 'left';
 
   const renderLogo = (extraClasses = '') => {
-    if (!logoUrl) return null;
+    if (!logoUrl || !/^(data:image\/|https:\/\/|http:\/\/localhost|\/)/.test(logoUrl.trim())) return null;
     return (
       <img
         src={logoUrl}
@@ -91,9 +91,11 @@ export function PrescriplyPadHeader({
       <p className="text-xs sm:text-sm font-medium text-slate-800 mt-1">
         {specialty}
       </p>
-      <p className="text-[11px] font-mono text-slate-500 mt-0.5">
-        BM&amp;DC Reg. No: <span className="font-bold text-slate-700">{regNumber}</span>
-      </p>
+      {regNumber && (
+        <p className="text-[11px] font-mono text-slate-500 mt-0.5">
+          BM&amp;DC Reg. No: <span className="font-bold text-slate-700">{regNumber}</span>
+        </p>
+      )}
     </div>
   );
 
@@ -146,6 +148,19 @@ export function PrescriplyPadHeader({
               <p className="text-xs font-medium text-slate-700">{specialty}</p>
               <div className="flex flex-wrap items-center justify-center gap-3 text-[11px] text-slate-600 mt-0.5">
                 {regNumber && <span className="font-mono">BM&amp;DC Reg: <strong className="text-slate-800">{regNumber}</strong></span>}
+                {address && <span>{address}</span>}
+                {phone && <span className="font-semibold text-slate-700">Phone: {phone}</span>}
+                {visitingHours && <span className="text-teal-700 font-medium">Visiting Hours: {visitingHours}</span>}
+              </div>
+            </div>
+          ) : headerAlign === 'left' ? (
+            <div className="flex flex-col items-start gap-2.5 text-left">
+              <div className="flex items-start gap-3.5">
+                {renderLogo('mt-0.5')}
+                {renderDoctorInfo()}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600">
+                <strong className={theme.titleColorClass}>{clinicName}</strong>
                 {address && <span>{address}</span>}
                 {phone && <span className="font-semibold text-slate-700">Phone: {phone}</span>}
                 {visitingHours && <span className="text-teal-700 font-medium">Visiting Hours: {visitingHours}</span>}

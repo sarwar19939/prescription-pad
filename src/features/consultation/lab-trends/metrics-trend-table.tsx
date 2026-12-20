@@ -16,11 +16,13 @@ interface MetricsTrendTableProps {
   reports: InvestigationReport[];
 }
 
-/** Known standard reference thresholds for auto-flagging numeric abnormal values */
+/** Known standard reference thresholds (auto-handles mmol/L vs mg/dL for blood sugar & creatinine) */
 const REFERENCE_RANGES: Record<string, { min?: number; max?: number; unit: string }> = {
   hba1c: { max: 6.4, unit: '%' },
-  fastingbloodsugar: { min: 70, max: 100, unit: 'mg/dL' },
-  fbs: { min: 70, max: 100, unit: 'mg/dL' },
+  fastingbloodsugar: { min: 3.9, max: 6.1, unit: 'mmol/L' },
+  fbs: { min: 3.9, max: 6.1, unit: 'mmol/L' },
+  fbg: { min: 3.9, max: 6.1, unit: 'mmol/L' },
+  rbs: { min: 3.9, max: 7.8, unit: 'mmol/L' },
   serumcreatinine: { min: 0.6, max: 1.3, unit: 'mg/dL' },
   creatinine: { min: 0.6, max: 1.3, unit: 'mg/dL' },
   hemoglobin: { min: 12.0, max: 17.5, unit: 'g/dL' },
@@ -62,17 +64,22 @@ export function MetricsTrendTable({ reports }: MetricsTrendTableProps) {
         names.add(key);
         const normKey = normalizeKey(key);
         const ref = REFERENCE_RANGES[normKey];
+        const rawStr = String(val);
 
         let isAbnormal = false;
-        // Check text flags
-        if (flags.some((f) => f.includes(normKey) || (f.includes(key.toLowerCase()) && (f.includes('high') || f.includes('low') || f.includes('abnormal'))))) {
+        // Exact word-boundary check so "Elevated HbA1c" never flags normal "Hb"!
+        const keyWordRe = new RegExp(`\\b${key.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\b`, 'i');
+        if (flags.some((f) => keyWordRe.test(f) && /high|low|elevated|reduced|abnormal|positive/i.test(f))) {
           isAbnormal = true;
         }
 
-        // Check numeric thresholds
+        // Unit-aware numeric thresholds (convert mg/dL sugar to mmol/L before comparing)
         if (ref) {
-          const num = parseNumber(val);
+          let num = parseNumber(val);
           if (num !== null) {
+            if (['fbs', 'fbg', 'rbs', 'fastingbloodsugar'].includes(normKey) && (/mg/i.test(rawStr) || num > 40)) {
+              num = num / 18;
+            }
             if (ref.max !== undefined && num > ref.max) isAbnormal = true;
             if (ref.min !== undefined && num < ref.min) isAbnormal = true;
           }

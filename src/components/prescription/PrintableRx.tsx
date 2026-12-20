@@ -42,21 +42,20 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
   const preprintedHeader = tenant.hide_header_for_print === true;
   const preprintedFooter = tenant.hide_footer_for_print === true;
 
-  const topPad = preprintedHeader ? (tenant.print_margin_top_mm ?? 45) : (isCompactPaper ? 4 : 5);
-  const bottomPad = preprintedFooter ? (tenant.print_margin_bottom_mm ?? 25) : (isCompactPaper ? 4 : 6);
+  const topPad = tenant.print_margin_top_mm != null
+    ? tenant.print_margin_top_mm
+    : preprintedHeader ? 45 : (isCompactPaper ? 4 : 5);
+  const bottomPad = tenant.print_margin_bottom_mm != null
+    ? tenant.print_margin_bottom_mm
+    : preprintedFooter ? 25 : (isCompactPaper ? 4 : 6);
 
-  // Left & Right margin calibration (Subcontinent medical prescription standard):
-  // Safe margins prevent edge clipping on physical laser/inkjet printers and ensure visual balance.
   const defaultHorizontalMargin = isCompactPaper ? 8 : 14;
   const leftPad = tenant.print_margin_left_mm ?? defaultHorizontalMargin;
-  // If right margin is not explicitly configured or was set to old tiny default (<= 8mm),
-  // automatically equalize with left margin (up to 15mm) to guarantee clean, beautiful margins.
-  const rightPad =
-    tenant.print_margin_right_mm != null && tenant.print_margin_right_mm > 8
-      ? tenant.print_margin_right_mm
-      : tenant.print_margin_right_mm != null && tenant.print_margin_right_mm === 0
-      ? 0
-      : (tenant.print_margin_left_mm ? Math.min(tenant.print_margin_left_mm, 15) : defaultHorizontalMargin);
+  const rightPad = tenant.print_margin_right_mm != null
+    ? tenant.print_margin_right_mm
+    : (tenant.print_margin_left_mm != null ? Math.min(tenant.print_margin_left_mm, 15) : defaultHorizontalMargin);
+
+  const orientation = paper.widthMm > paper.heightMm ? 'landscape' : 'portrait';
 
   const specialNotes = tenant.special_notes;
   const isMonochrome = tenant.print_color_mode === 'monochrome';
@@ -109,31 +108,28 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
       <style>{`
         @media print {
           @page {
-            size: ${paper.cssSize} portrait;
+            size: ${paper.cssSize} ${orientation};
             margin: 0;
           }
           html, body, main {
             width: ${paper.widthMm}mm !important;
-            height: ${paper.heightMm}mm !important;
-            max-height: ${paper.heightMm}mm !important;
+            min-height: ${paper.heightMm}mm !important;
           }
           .print-sheet {
             width: ${paper.widthMm}mm !important;
             max-width: ${paper.widthMm}mm !important;
-            height: ${paper.heightMm}mm !important;
-            max-height: ${paper.heightMm}mm !important;
+            min-height: ${paper.heightMm}mm !important;
           }
         }
       `}</style>
 
       <div
-        className={`print-sheet relative flex flex-col justify-between box-border bg-white text-slate-900 overflow-hidden ${
+        className={`print-sheet relative flex flex-col justify-between box-border bg-white text-slate-900 ${
           isMonochrome ? 'monochrome-print' : ''
         }`}
         style={{
           width: `${paper.widthMm}mm`,
-          height: `${paper.heightMm}mm`,
-          maxHeight: `${paper.heightMm}mm`,
+          minHeight: `${paper.heightMm}mm`,
           paddingTop: `${topPad}mm`,
           paddingBottom: `${bottomPad}mm`,
           paddingLeft: `${leftPad}mm`,
@@ -148,20 +144,20 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
       <PrintableRxHeader tenant={tenant} patient={patient} encounter={encounter} theme={theme} />
 
       {/* Two Columns Layout (Width Controlled by Column Ratio & Dynamic Font Size) */}
-      <div className={`relative z-10 mt-2 grid ${gridClass} gap-2.5 ${baseFontSizeClass} leading-relaxed flex-1 min-h-0 overflow-hidden`}>
+      <div className={`relative z-10 mt-2 grid ${gridClass} gap-2.5 ${baseFontSizeClass} leading-relaxed flex-1 min-h-0`}>
         {/* Left Column: Assessment (C/C, O/E, Vitals, History, Dx, Ix) */}
-        <div className={`relative border-r border-dashed ${theme.dividerClass} pr-2.5 flex flex-col justify-between overflow-hidden`}>
+        <div className={`relative border-r border-dashed ${theme.dividerClass} pr-2.5 flex flex-col justify-between`}>
           {/* Watermark specifically placed on Clinical Side */}
           <RxWatermark tenant={tenant} theme={theme} targetPlacement="clinical_side" isColumnScope />
 
-          <div className="space-y-1.5 overflow-hidden">
+          <div className="space-y-1.5">
             <PrintList heading="C/C" values={encounter.chief_complaints} theme={theme} headingClass={headingSizeClass} />
 
             {((encounter.drug_history && encounter.drug_history.length > 0) || (patient.drug_history && patient.drug_history.length > 0)) && (
               <div className="mb-1.5">
                 <div className={`font-bold ${theme.accentColorClass} ${headingSizeClass}`}>Drug History</div>
                 <ul className="list-disc pl-4 text-slate-800">
-                  {(encounter.drug_history || patient.drug_history || []).map((dh) => <li key={dh}>{dh}</li>)}
+                  {(encounter.drug_history || patient.drug_history || []).map((dh, idx) => <li key={`${idx}-${dh}`}>{dh}</li>)}
                 </ul>
               </div>
             )}
@@ -209,7 +205,7 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
         </div>
 
         {/* Right Column: ℞, Items, Space for Manual Rx, Advice, Space for Manual Advice, Signature */}
-        <div className="relative flex flex-col justify-between h-full min-h-0 pl-1 pr-1 overflow-hidden">
+        <div className="relative flex flex-col justify-between min-h-0 pl-1 pr-1">
           {/* Watermark specifically placed on Rx / Medicine Side */}
           <RxWatermark tenant={tenant} theme={theme} targetPlacement="rx_side" isColumnScope />
           {/* Top section: ℞ Symbol & Prescribed Medicines */}
@@ -219,7 +215,7 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
               {items.map((item, i) => {
                 const { title, dosageDetails, taperingLines } = formatSubcontinentRxLine(item);
                 return (
-                  <li key={item.id} className="break-words">
+                  <li key={item.id} className="break-words break-inside-avoid">
                     <div className="flex flex-wrap items-baseline gap-1">
                       <span className={`font-bold ${medTitleSizeClass} ${theme.titleColorClass}`}>
                         {i + 1}. {title}
@@ -252,7 +248,7 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
               <div className="mb-1.5 pt-1.5 border-t border-slate-200">
                 <div className={`font-bold mb-0.5 ${theme.accentColorClass} ${headingSizeClass}`}>Advice:</div>
                 <ul className="list-disc pl-4 space-y-0.5 text-slate-800">
-                  {encounter.advice.map((a) => <li key={a} className="leading-snug">{a}</li>)}
+                  {encounter.advice.map((a, idx) => <li key={`${idx}-${a}`} className="leading-snug">{a}</li>)}
                 </ul>
               </div>
             )}
@@ -318,7 +314,7 @@ function PrintList({
       <div className={`font-bold mb-0.5 ${theme.accentColorClass} ${headingClass}`}>{heading}</div>
       {children ?? (values && values.length > 0 ? (
         <ul className="list-disc pl-4 text-slate-800 space-y-0.5">
-          {values.map((v) => <li key={v} className="leading-snug">{v}</li>)}
+          {values.map((v, idx) => <li key={`${idx}-${v}`} className="leading-snug">{v}</li>)}
         </ul>
       ) : (
         <div className="text-neutral-400">—</div>

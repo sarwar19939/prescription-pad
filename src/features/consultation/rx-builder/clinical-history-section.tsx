@@ -6,7 +6,7 @@
  * Family History, and Gynae/Obstetric records with instant 0ms Dexie updates.
  */
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Clock, History, Plus, ShieldAlert, X } from 'lucide-react';
+import { ChevronDown, ChevronUp, Clock, History, ShieldAlert, X } from 'lucide-react';
 import { db } from '@/db/localDb';
 import type { Encounter, Patient } from '@/types/schema';
 import { HISTORY_CATEGORIES } from './clinical-presets';
@@ -28,10 +28,9 @@ const TOP_HISTORY_ITEMS = [
 
 export function ClinicalHistorySection({
   patient,
-  encounter,
 }: {
   patient: Patient;
-  encounter: Encounter;
+  encounter?: Encounter;
 }) {
   const [showAllCategories, setShowAllCategories] = useState(false);
   const [selectedTab, setSelectedTab] = useState<number>(0);
@@ -198,7 +197,11 @@ export function ClinicalHistorySection({
                 e.stopPropagation();
                 const next = chronic.filter((_, i) => i !== idx);
                 void updatePatient({ chronic_conditions: next });
-                if (activeChronicModifier?.index === idx) setActiveChronicModifier(null);
+                if (activeChronicModifier?.index === idx) {
+                  setActiveChronicModifier(null);
+                } else if (typeof activeChronicModifier?.index === 'number' && activeChronicModifier.index > idx) {
+                  setActiveChronicModifier({ ...activeChronicModifier, index: activeChronicModifier.index - 1 });
+                }
               }}
               className="ml-0.5 rounded hover:bg-amber-200/60 p-0.5 text-amber-700"
             >

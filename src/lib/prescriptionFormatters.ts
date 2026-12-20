@@ -17,7 +17,7 @@ export function sanitizeSpecialInstructions(instructions?: string | null): strin
   if (!instructions) return '';
   const text = instructions.trim();
   if (
-    /pediatric patient|paediatric patient|switched to oral|weight-based pediatric|titrated morning regimen|optimal 30 mins before|patient \(age:\s*\d+|স্ক্যাবিস সারা শরীরে|ঘাড় থেকে পায়ের পাতা|পরিবারের সবার একসাথে|গরম পানিতে কাপড় ধোয়া|বোতল ভালো করে ঝাঁকিয়ে|আক্রান্ত স্থান পরিষ্কার করে|লক্ষণ ভালো হওয়ার পরও|জ্বর ১০১°F এর বেশি|তীব্র ব্যথায় পায়ুপথে|প্রতি রাতে শোবার সময়|যোনিপথে ব্যবহার|শিরায় \(IV\) ধীরে ধীরে|১-২ ফোঁটা করে|১-২ পাফ করে|খাবারের ৩০-৬০ মিনিট পূর্বে|খাবারের ঠিক পরপরই|চিবিয়ে সেবনযোগ্য|চুষে খাবার|Take with full glass|Take 30 to 60|Take regularly|Take once daily|Take in the evening|খাওয়ার ১ ঘণ্টা পূর্বে|৭ দিনের পূর্ণ কোর্স|খাওয়ার ১৫-৩০ মিনিট পূর্বে|খাওয়ার মাঝে সেব্য/i.test(
+    /pediatric patient|paediatric patient|switched to oral|weight-based pediatric|titrated morning regimen|optimal 30 mins before|patient \(age:\s*\d+/i.test(
       text
     )
   ) {
@@ -50,6 +50,7 @@ export function normalizeDosageForm(form?: string | null): DosageForm {
   if (f.startsWith('sachet') || f.includes('স্যাচেট')) return 'Sachet';
   if (f.startsWith('inhal') || f.includes('ইনহেলার')) return 'Inhaler';
   if (f.startsWith('spray') || f.includes('স্প্রে')) return 'Spray';
+  if (f.startsWith('sol') || f.includes('shampoo') || f.includes('mouthwash') || f.includes('enema') || f.includes('gargle') || f.includes('স্যালুশন') || f.includes('শ্যাম্পু')) return 'Solution';
   return 'Tab';
 }
 
@@ -158,7 +159,8 @@ export function formatSubcontinentSchedule(schedule?: string | null): string {
   if (!schedule) return '';
   const s = schedule.trim();
   if (/sos/i.test(s)) {
-    return 'প্রয়োজনে (SOS)';
+    const cleaned = s.replace(/\(?\s*sos\s*\)?/gi, '').replace(/প্রয়োজনে/gi, '').trim();
+    return cleaned ? `${toBengaliNumerals(cleaned)} — প্রয়োজনে (SOS)` : 'প্রয়োজনে (SOS)';
   }
   if (/^\d+(\.\d+)?\s*\+\s*\d+(\.\d+)?\s*\+\s*\d+(\.\d+)?(\s*\+\s*\d+(\.\d+)?)?$/.test(s)) {
     const parts = s.split('+').map((p) => toBengaliNumerals(p.trim()));
@@ -213,14 +215,14 @@ export function formatSubcontinentDuration(duration?: string | null): string {
   if (/ongoing|long\s*term|continue/i.test(d)) {
     return 'চলবে (নিয়মিত)';
   }
-  if (/(\d+)\s*days?/i.test(d)) {
-    return d.replace(/(\d+)\s*days?/i, (_, n) => `${toBengaliNumerals(n)} দিন`);
+  if (/(\d+(?:\s*-\s*\d+)?)\s*days?/i.test(d)) {
+    return toBengaliNumerals(d.replace(/(\d+(?:\s*-\s*\d+)?)\s*days?/i, '$1 দিন'));
   }
-  if (/(\d+)\s*weeks?/i.test(d)) {
-    return d.replace(/(\d+)\s*weeks?/i, (_, n) => `${toBengaliNumerals(n)} সপ্তাহ`);
+  if (/(\d+(?:\s*-\s*\d+)?)\s*weeks?/i.test(d)) {
+    return toBengaliNumerals(d.replace(/(\d+(?:\s*-\s*\d+)?)\s*weeks?/i, '$1 সপ্তাহ'));
   }
-  if (/(\d+)\s*months?/i.test(d)) {
-    return d.replace(/(\d+)\s*months?/i, (_, n) => `${toBengaliNumerals(n)} মাস`);
+  if (/(\d+(?:\s*-\s*\d+)?)\s*months?/i.test(d)) {
+    return toBengaliNumerals(d.replace(/(\d+(?:\s*-\s*\d+)?)\s*months?/i, '$1 মাস'));
   }
   return toBengaliNumerals(d);
 }
@@ -266,7 +268,10 @@ export function formatSubcontinentRxLine(item: Partial<PrescriptionItem>): {
       : 'Cream';
   }
 
-  const hasStrengthInBrand = item.strength && brand.toLowerCase().includes(item.strength.toLowerCase());
+  const escapedStrength = (item.strength || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const hasStrengthInBrand = Boolean(
+    escapedStrength && new RegExp(`(?:^|\\s)${escapedStrength}(?:\\s|$)`, 'i').test(brand),
+  );
   const strengthPart = item.strength && !hasStrengthInBrand ? item.strength : '';
   const title = `${form}. ${brand}${strengthPart ? ' ' + strengthPart : ''}`.trim();
 
@@ -348,19 +353,8 @@ export function formatSubcontinentRxLine(item: Partial<PrescriptionItem>): {
 
     dosageDetails = parts.filter(Boolean).join(' — ');
   } else if (category === 'syrup' || form === 'Syr' || form === 'Susp') {
-    // Syrups & Liquid Suspensions: Clean spoon/ml and frequency display
-    let cleanSched = sched;
-    const rawSched = (item.schedule || '').trim();
-    if (/^(1\+1\+1|1\s*\+\s*1\s*\+\s*1)$/.test(rawSched)) {
-      cleanSched = '১ চামচ (৫ মি.লি.) করে দিনে ৩ বার';
-    } else if (/^(1\+0\+1|1\s*\+\s*0\s*\+\s*1|1\+1)$/.test(rawSched)) {
-      cleanSched = '১ চামচ (৫ মি.লি.) করে দিনে ২ বার';
-    } else if (/^(1\+0\+0|0\+0\+1|1\s*\+\s*0\s*\+\s*0)$/.test(rawSched)) {
-      cleanSched = '১ চামচ (৫ মি.লি.) করে দিনে ১ বার';
-    } else if (/^(1\+1\+1\+1)$/.test(rawSched)) {
-      cleanSched = '১ চামচ (৫ মি.লি.) করে দিনে ৪ বার';
-    }
-
+    // Syrups & Liquid Suspensions: avoid guessing a fixed 5ml dose when raw numeric shorthand is stored
+    const cleanSched = sched;
     const meal = formatSubcontinentMealTiming(item.meal_timing);
     const parts: string[] = [cleanSched];
     if (meal) parts.push(meal);
@@ -387,6 +381,8 @@ export function formatSubcontinentRxLine(item: Partial<PrescriptionItem>): {
  * from clinical findings so that the printed prescription and manual O/E field
  * contain ONLY the physician's manually entered physical examination findings.
  */
+const AI_LAB_TAG_RE = /^\[(?!BP|HR|RR|PR|Temp|SpO2|RS|CVS|GIT|CNS|PA|P\/A|ENT|GCS|HEENT|MSK|Skin|Eye|GU|Obs|Gyn\b)[A-Za-z0-9\s-]{6,}\]:\s*.+/i;
+
 export function stripAiGeneratedFindings(text?: string | null): string {
   if (!text) return '';
   return text
@@ -394,13 +390,11 @@ export function stripAiGeneratedFindings(text?: string | null): string {
     .map((line) => line.trim())
     .filter((line) => {
       if (!line) return false;
-      // Filter out AI photo vision notes: e.g. "AI Findings (Onychomycosis): ..."
       if (/^AI Findings\b/i.test(line)) return false;
       if (/^\[AI Vision\b/i.test(line)) return false;
       if (/^AI Exam\b/i.test(line)) return false;
       if (/^AI Diagnostic\b/i.test(line)) return false;
-      // Filter out automated investigation report tags: e.g. "[12-Lead Electrocardiogram]: ..."
-      if (/^\[.+\]:\s*.+/i.test(line)) return false;
+      if (AI_LAB_TAG_RE.test(line)) return false;
       return true;
     })
     .join('\n')
@@ -422,7 +416,7 @@ export function extractAiGeneratedFindings(text?: string | null): string {
       if (/^\[AI Vision\b/i.test(line)) return true;
       if (/^AI Exam\b/i.test(line)) return true;
       if (/^AI Diagnostic\b/i.test(line)) return true;
-      if (/^\[.+\]:\s*.+/i.test(line)) return true;
+      if (AI_LAB_TAG_RE.test(line)) return true;
       return false;
     })
     .join('\n')

@@ -34,8 +34,11 @@ export function TaperingDosePanel({ item, onSaveSteps }: TaperingDosePanelProps)
   const [steps, setSteps] = useState<TaperingStep[]>(existingSteps);
 
   useEffect(() => {
-    setSteps(item.tapering_steps || []);
-    if ((item.tapering_steps || []).length > 0) setIsOpen(true);
+    const t = setTimeout(() => {
+      setSteps(item.tapering_steps || []);
+      if ((item.tapering_steps || []).length > 0) setIsOpen(true);
+    }, 0);
+    return () => clearTimeout(t);
   }, [item.tapering_steps]);
 
   const updateSteps = (newSteps: TaperingStep[]) => {

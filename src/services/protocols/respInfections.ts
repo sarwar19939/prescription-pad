@@ -67,9 +67,9 @@ export const RESP_INFECTIONS_PROTOCOLS: DiseaseProtocolTemplate[] = [
         pediatric: { dosage_form: 'Syr', strength: '15 mg/5 ml', schedule: '1 spoon TDS', meal_timing: 'After Meal', duration: '5 Days', special_instructions: 'খাবারের পর দিনে ৩ বার।' },
       },
       {
-        brand_name: 'Tusca',
-        generic_name: 'Dextromethorphan + Phenylephrine + Triprolidine',
-        adult: { dosage_form: 'Syr', strength: 'Standard', schedule: '2 spoons at night', meal_timing: 'After Meal', duration: '5 Days', special_instructions: 'রাতের কাশির কারণে ঘুম না হলে।' },
+        brand_name: 'Brofex',
+        generic_name: 'Dextromethorphan Hydrobromide (only if dry hacking cough)',
+        adult: { dosage_form: 'Syr', strength: '10 mg/5 ml', schedule: '2 spoons at night', meal_timing: 'After Meal', duration: '5 Days', special_instructions: 'কফযুক্ত কাশিতে নয়; শুধু শুকনো কাশিতে ঘুম না হলে রাতে।' },
       },
     ],
     adviceBn: [
@@ -87,7 +87,7 @@ export const RESP_INFECTIONS_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'বুকে কোনো কফ ছাড়া শুধু শুকনো কাশির জন্য বিউটামিরেট সিরাপ।',
     medicines: [
       {
-        brand_name: 'Mirapex Syrup',
+        brand_name: 'Askorel',
         generic_name: 'Butamirate Citrate',
         adult: { dosage_form: 'Syr', strength: '7.5 mg/5 ml', schedule: '2 spoons TDS', meal_timing: 'After Meal', duration: '5-7 Days', special_instructions: 'খাবারের পর ২ চামচ করে দিনে ৩ বার।' },
         pediatric: { dosage_form: 'Syr', strength: '7.5 mg/5 ml', schedule: '1 spoon BD', meal_timing: 'After Meal', duration: '5 Days', special_instructions: 'দিনে ২ বার।' },

@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { Check, Edit3, Plus, Trash2, X } from 'lucide-react';
 import { db } from '@/db/localDb';
+import { getCurrentTenantId } from '@/services/auth';
 import { generateUUID } from '@/lib/uuid';
 import type { AgeGroupCategory, PrescriptionTemplate, TemplateMedicineItem } from '@/types/schema';
 import { Button } from '@/components/ui/button';
@@ -85,7 +86,8 @@ export function EditTemplateDialog({
   const handleSave = async () => {
     setSaving(true);
     try {
-      const tenantId = template.tenantId || (await db.tenants.toCollection().first())?.id || generateUUID();
+      const tenantId = template.tenantId || getCurrentTenantId();
+      if (!tenantId) return;
       const templateRecord: PrescriptionTemplate = {
         id: template.isCustom && template.id ? template.id : generateUUID(),
         tenant_id: tenantId,

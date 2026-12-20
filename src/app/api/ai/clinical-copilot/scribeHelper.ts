@@ -131,20 +131,23 @@ Extract all Chief Complaints, Vitals, Chronic History, Allergies, Drug History, 
   const apiKeys = Array.from(
     new Set((Array.isArray(apiKeyOrKeys) ? apiKeyOrKeys : [apiKeyOrKeys]).map((k) => (k || '').trim()).filter(Boolean)),
   );
+  const deadline = Date.now() + 52000;
 
   let lastError: Error | null = null;
   for (const apiKey of apiKeys) {
     for (let i = 0; i < candidates.length; i++) {
+      const remaining = deadline - Date.now();
+      if (remaining < 3000) break;
       const model = candidates[i];
-      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+      const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`;
       const controller = new AbortController();
-      const timeoutMs = hasAudio ? (i === 0 ? 32000 : i === 1 ? 15000 : 10000) : 12000;
+      const timeoutMs = Math.min(hasAudio ? (i === 0 ? 28000 : i === 1 ? 14000 : 10000) : 12000, remaining);
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const res = await fetch(url, {
           method: 'POST',
           signal: controller.signal,
-          headers: { 'Content-Type': 'application/json' },
+          headers: { 'Content-Type': 'application/json', 'x-goog-api-key': apiKey },
           body: JSON.stringify({
             contents: [{ role: 'user', parts }],
             systemInstruction: { parts: [{ text: SYSTEM_INSTRUCTION }] },
@@ -157,7 +160,7 @@ Extract all Chief Complaints, Vitals, Chronic History, Allergies, Drug History, 
             continue;
           }
           const errText = await res.text();
-          lastError = new Error(`Gemini Scribe API error (${res.status}): ${errText}`);
+          lastError = new Error(`Gemini Scribe API error (${res.status}): ${errText.slice(0, 200)}`);
           if (res.status === 401 || res.status === 403 || res.status === 400) break;
           continue;
         }
@@ -182,7 +185,7 @@ Extract all Chief Complaints, Vitals, Chronic History, Allergies, Drug History, 
 
 export async function callNvidiaAmbientScribe(
   apiKey: string,
-  payload: { transcript?: string; fallbackTranscript?: string; patientContext?: any },
+  payload: { transcript?: string; fallbackTranscript?: string; patientContext?: { age?: number; gender?: string } },
   model: string,
 ): Promise<ScribeExtractionResult> {
   const textToProcess = (payload.transcript || payload.fallbackTranscript || '').trim();

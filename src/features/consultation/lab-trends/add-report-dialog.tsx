@@ -53,16 +53,23 @@ export function AddReportDialog({
   const [analyzing, setAnalyzing] = useState(false); const [saving, setSaving] = useState(false); const [appliedToRx, setAppliedToRx] = useState(false);
 
   useEffect(() => {
-    if (open) {
+    if (!open) return;
+    const t = setTimeout(() => {
       setTestName(''); setMetrics([]); setAbnormalityFlags(''); setAiSummary('');
       setClinicalImpression(''); setKeyFindings([]); setSuggestedDiagnosis('');
       setRecommendedActions([]); setReportType(''); setAiProvider(''); setFileData(null); setAppliedToRx(false);
-    }
+    }, 0);
+    return () => clearTimeout(t);
   }, [open]);
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    if (file.size > 2.9 * 1024 * 1024) {
+      alert('ফাইলটি ২.৯ মেগাবাইটের চেয়ে বড়। অনুগ্রহ করে ছোট ছবি বা PDF আপলোড করুন।');
+      e.target.value = '';
+      return;
+    }
     const reader = new FileReader();
     reader.onload = () => setFileData({ name: file.name, base64: reader.result as string, mimeType: file.type });
     reader.readAsDataURL(file);
@@ -75,6 +82,8 @@ export function AddReportDialog({
       return;
     }
     setAnalyzing(true);
+    setAiProvider(''); setAiSummary(''); setClinicalImpression('');
+    setKeyFindings([]); setSuggestedDiagnosis(''); setRecommendedActions([]); setAbnormalityFlags('');
     try {
       const content = fileData?.base64 || `Test: ${testName}\n${metrics.map((m) => `${m.key}: ${m.value}`).join('\n')}`;
       const result = await analyzeLabReport(content, {
@@ -85,13 +94,13 @@ export function AddReportDialog({
       });
       if (result.test_name) setTestName(result.test_name);
       if (result.report_type) setReportType(result.report_type);
-      if (result.ai_provider) setAiProvider(result.ai_provider);
-      if (result.ai_summary) setAiSummary(result.ai_summary);
-      if (result.clinical_impression) setClinicalImpression(result.clinical_impression);
-      if (result.key_findings?.length) setKeyFindings(result.key_findings);
-      if (result.suggested_diagnosis) setSuggestedDiagnosis(result.suggested_diagnosis);
-      if (result.recommended_actions?.length) setRecommendedActions(result.recommended_actions);
-      if (result.abnormality_flags?.length) setAbnormalityFlags(result.abnormality_flags.join(', '));
+      setAiProvider(result.ai_provider || '');
+      setAiSummary(result.ai_summary || '');
+      setClinicalImpression(result.clinical_impression || '');
+      setKeyFindings(result.key_findings || []);
+      setSuggestedDiagnosis(result.suggested_diagnosis || '');
+      setRecommendedActions(result.recommended_actions || []);
+      setAbnormalityFlags((result.abnormality_flags || []).join(', '));
       if (result.extracted_metrics) setMetrics(Object.entries(result.extracted_metrics).map(([k, v]) => ({ key: k, value: String(v) })));
     } catch (err) {
       alert(`AI Extraction Error: ${err instanceof Error ? err.message : String(err)}`);
@@ -162,6 +171,8 @@ export function AddReportDialog({
         setAppliedToRx(false);
         onOpenChange(false);
       }, 1000);
+    } catch (err) {
+      alert(`Could not save report: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
       setSaving(false);
     }

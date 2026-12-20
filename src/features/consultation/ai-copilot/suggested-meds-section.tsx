@@ -31,9 +31,12 @@ export function SuggestedMedsSection({
   const [bulkAdding, setBulkAdding] = useState(false);
 
   useEffect(() => {
-    const initial = new Set<number>();
-    medications.forEach((_, i) => initial.add(i));
-    setSelectedIndices(initial);
+    const t = setTimeout(() => {
+      const initial = new Set<number>();
+      medications.forEach((_, i) => initial.add(i));
+      setSelectedIndices(initial);
+    }, 0);
+    return () => clearTimeout(t);
   }, [medications]);
 
   if (medications.length === 0) return null;

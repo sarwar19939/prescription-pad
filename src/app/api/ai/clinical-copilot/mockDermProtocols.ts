@@ -104,7 +104,7 @@ export function getPsoriasisProtocol() {
     recommended_workup: ['Skin punch biopsy if diagnostic uncertainty; Joint assessment for Psoriatic Arthritis'],
     suggested_treatment: {
       medicines: [
-        { brand_name: 'Dovonex Ointment', generic_name: 'Calcipotriol + Betamethasone', dosage_form: 'Oint', strength: '50mcg/0.5mg', schedule: '0+0+1', meal_timing: 'Anytime', duration: '28 Days', special_instructions: 'ক্ষতযুক্ত প্লাকের উপর হালকা প্রলেপ দিন।' },
+        { brand_name: 'Dovobet Ointment', generic_name: 'Calcipotriol + Betamethasone Dipropionate', dosage_form: 'Oint', strength: '50mcg/0.5mg', schedule: '0+0+1', meal_timing: 'Anytime', duration: '28 Days', special_instructions: 'ক্ষতযুক্ত প্লাকের উপর হালকা প্রলেপ দিন।' },
         { brand_name: 'Salicylic Ointment', generic_name: 'Salicylic Acid 6%', dosage_form: 'Oint', strength: '6%', schedule: '1+0+0', meal_timing: 'Anytime', duration: '14 Days', special_instructions: 'মোটা খোসা বা স্কেল তোলার জন্য সকালে লাগাবেন।' },
       ],
       advice: [

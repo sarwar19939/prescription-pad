@@ -68,15 +68,15 @@ export function PrescriplyClinicalSidebar({
       <ClinicalHistorySection patient={patient} encounter={encounter} />
 
       {/* 4. O/E & Vitals */}
-      <ClinicalOeSection encounter={encounter} />
+      <ClinicalOeSection encounter={encounter} patient={patient} />
 
       {/* 5. Dx */}
       <div className="space-y-2 pt-2 border-t border-slate-200/80">
-        <div className="flex items-center justify-between flex-wrap gap-1">
+        <div className="flex items-center justify-between flex-wrap gap-1.5">
           <span className="font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> Dx
           </span>
-          <div className="flex items-center gap-1">
+          <div className="flex items-center flex-wrap gap-1">
             <ClinicalPhotoDialog encounter={encounter} patient={patient} />
             <ProtocolTemplatesDialog encounter={encounter} patient={patient} compact triggerLabel="Templates" />
             <button

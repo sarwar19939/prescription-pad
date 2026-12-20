@@ -4,6 +4,7 @@
  */
 import type { Encounter, InvestigationReport, Patient } from '@/types/schema';
 import { getActiveTenantAiConfig } from './auth';
+import { getAiRequestHeaders } from './aiAuthHeader';
 
 export type AIProvider = 'cloud' | 'local';
 
@@ -127,28 +128,38 @@ export async function analyzeLabReport(
   },
 ): Promise<LabAnalysisResult> {
   const aiCfg = await getActiveTenantAiConfig();
-  const provider = options?.provider ?? aiCfg.ai_provider ?? (navigator.onLine ? 'cloud' : 'local');
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+  const provider = options?.provider ?? aiCfg.ai_provider ?? (isOnline ? 'cloud' : 'local');
 
   if (provider === 'local') {
     return analyzeWithOllama(imageBase64OrText, options?.ollamaBaseUrl || aiCfg.ollama_base_url);
   }
 
-  const res = await fetch('/api/ai/clinical-copilot', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      action: 'analyze_lab',
-      payload: {
-        content: imageBase64OrText,
-        mimeType: options?.mimeType || 'text/plain',
-        testName: options?.testName,
-        reportType: options?.reportType,
-        fileName: options?.fileName,
-        geminiApiKey: options?.geminiApiKey || aiCfg.ai_api_key,
-        nvidiaApiKey: options?.nvidiaApiKey || aiCfg.nvidia_api_key,
-      },
-    }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 35000);
+  const headers = await getAiRequestHeaders();
+  let res: Response;
+  try {
+    res = await fetch('/api/ai/clinical-copilot', {
+      method: 'POST',
+      signal: controller.signal,
+      headers,
+      body: JSON.stringify({
+        action: 'analyze_lab',
+        payload: {
+          content: imageBase64OrText,
+          mimeType: options?.mimeType || 'text/plain',
+          testName: options?.testName,
+          reportType: options?.reportType,
+          fileName: options?.fileName,
+          geminiApiKey: options?.geminiApiKey || aiCfg.ai_api_key,
+          nvidiaApiKey: options?.nvidiaApiKey || aiCfg.nvidia_api_key,
+        },
+      }),
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!res.ok) {
     const errorText = await res.text();
@@ -194,24 +205,34 @@ export async function suggestClinicalTrack(
   );
 
   const aiCfg = await getActiveTenantAiConfig();
-  const provider = options?.provider ?? aiCfg.ai_provider ?? (navigator.onLine ? 'cloud' : 'local');
+  const isOnline = typeof navigator === 'undefined' || navigator.onLine;
+  const provider = options?.provider ?? aiCfg.ai_provider ?? (isOnline ? 'cloud' : 'local');
 
   if (provider === 'local') {
     return suggestTrackWithOllama(anonymized, options?.ollamaBaseUrl || aiCfg.ollama_base_url);
   }
 
-  const res = await fetch('/api/ai/clinical-copilot', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      action: 'suggest_track',
-      payload: {
-        ...anonymized,
-        geminiApiKey: options?.geminiApiKey || aiCfg.ai_api_key,
-        nvidiaApiKey: options?.nvidiaApiKey || aiCfg.nvidia_api_key,
-      },
-    }),
-  });
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 35000);
+  const headers = await getAiRequestHeaders();
+  let res: Response;
+  try {
+    res = await fetch('/api/ai/clinical-copilot', {
+      method: 'POST',
+      signal: controller.signal,
+      headers,
+      body: JSON.stringify({
+        action: 'suggest_track',
+        payload: {
+          ...anonymized,
+          geminiApiKey: options?.geminiApiKey || aiCfg.ai_api_key,
+          nvidiaApiKey: options?.nvidiaApiKey || aiCfg.nvidia_api_key,
+        },
+      }),
+    });
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!res.ok) {
     const errorText = await res.text();
@@ -229,25 +250,37 @@ async function callOllama(
   prompt: string,
   baseUrl: string = DEFAULT_OLLAMA_URL,
 ): Promise<string> {
-  const res = await fetch(`${baseUrl}/api/generate`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      model: DEFAULT_OLLAMA_MODEL,
-      prompt,
-      stream: false,
-      format: 'json',
-    }),
-  });
-
-  if (!res.ok) {
-    throw new Error(
-      `Ollama request failed (${res.status}). Ensure Ollama is running at ${baseUrl}.`,
-    );
+  const cleanUrl = (baseUrl || DEFAULT_OLLAMA_URL).trim().replace(/\/+$/, '');
+  const isSafe = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(cleanUrl) || /^https:\/\//i.test(cleanUrl);
+  if (!isSafe) {
+    throw new Error('Invalid Ollama URL. Use http://localhost:11434 or an HTTPS endpoint.');
   }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 30000);
+  try {
+    const res = await fetch(`${cleanUrl}/api/generate`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        model: DEFAULT_OLLAMA_MODEL,
+        prompt,
+        stream: false,
+        format: 'json',
+      }),
+    });
 
-  const data = (await res.json()) as { response?: string };
-  return data.response ?? '{}';
+    if (!res.ok) {
+      throw new Error(
+        `Ollama request failed (${res.status}). Ensure Ollama is running at ${cleanUrl}.`,
+      );
+    }
+
+    const data = (await res.json()) as { response?: string };
+    return data.response ?? '{}';
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function analyzeWithOllama(content: string, baseUrl?: string): Promise<LabAnalysisResult> {

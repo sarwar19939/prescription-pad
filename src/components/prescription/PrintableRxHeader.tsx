@@ -36,7 +36,7 @@ export function PrintableRxHeader({
   const logoPosition = tenant.logo_position || 'left';
 
   const renderLogo = (extraClasses = '') => {
-    if (!logoUrl) return null;
+    if (!logoUrl || !/^(data:image\/|https:\/\/|http:\/\/localhost|\/)/.test(logoUrl.trim())) return null;
     return (
       <img
         src={logoUrl}
@@ -121,6 +121,19 @@ export function PrintableRxHeader({
               )}
               <div className="text-[10px] text-neutral-600 mt-1 flex flex-wrap items-center justify-center gap-2">
                 {tenant.reg_number && <span>BM&amp;DC Reg: <strong className="text-slate-800">{tenant.reg_number}</strong></span>}
+                {tenant.address && <span>{tenant.address}</span>}
+                {tenant.phone && <span>Phone: {tenant.phone}</span>}
+                {visitingHours && <span className="font-medium text-teal-800">Visiting Hours: {visitingHours}</span>}
+              </div>
+            </div>
+          ) : headerAlign === 'left' ? (
+            <div className="flex flex-col items-start gap-2 text-left">
+              <div className="flex items-start gap-3">
+                {renderLogo('mt-0.5')}
+                {renderDoctorInfo('left')}
+              </div>
+              <div className="text-[10.5px] text-neutral-700 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                <strong className={theme.titleColorClass}>{tenant.clinic_name}</strong>
                 {tenant.address && <span>{tenant.address}</span>}
                 {tenant.phone && <span>Phone: {tenant.phone}</span>}
                 {visitingHours && <span className="font-medium text-teal-800">Visiting Hours: {visitingHours}</span>}

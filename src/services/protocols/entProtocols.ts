@@ -58,7 +58,7 @@ export const ENT_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'কান পরিষ্কার ও ক্লোট্রিমাজোল ফাঙ্গাল ড্রপ প্রয়োগ।',
     medicines: [
       {
-        brand_name: 'Candid Ear Drops',
+        brand_name: 'Clarizol',
         generic_name: 'Clotrimazole 1% Ear Drops',
         adult: { dosage_form: 'Drop', strength: '1%', schedule: '4 drops TDS', meal_timing: 'Anytime', duration: '14 Days', special_instructions: 'কানে ৪ ফোঁটা দিয়ে মাথা কাত করে রাখুন।' },
       },
@@ -98,9 +98,9 @@ export const ENT_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'ট্রায়ামসিনোলোন ডেন্টাল পেস্ট দিয়ে দ্রুত ক্ষত নিরাময় ও ভিটামিন থেরাপি।',
     medicines: [
       {
-        brand_name: 'T-Cort in Orabase',
-        generic_name: 'Triamcinolone Acetonide 0.1% Dental Paste',
-        adult: { dosage_form: 'Oint', strength: '0.1%', schedule: 'Apply TDS after meals', meal_timing: 'Anytime', duration: '5-7 Days', special_instructions: 'খাবার শেষে মুখ কুলকুচি করে আঙুল দিয়ে ঘায়ের ওপর পেস্টের মতো প্রলেপ দিন (ঘষবেন না)।' },
+        brand_name: 'Triamcinolone Dental Paste',
+        generic_name: 'Triamcinolone Acetonide 0.1% Dental Paste (verify availability)',
+        adult: { dosage_form: 'Oint', strength: '0.1%', schedule: 'Apply TDS after meals', meal_timing: 'Anytime', duration: '5-7 Days', special_instructions: 'খাবার শেষে মুখ কুলকুচি করে আঙুল দিয়ে ঘায়ের ওপর প্রলেপ দিন (নাকের স্প্রে নয়)।' },
       },
       {
         brand_name: 'Becovit / B-50',
@@ -125,7 +125,7 @@ export const ENT_PROTOCOLS: DiseaseProtocolTemplate[] = [
       {
         brand_name: 'Afrin Nasal Spray',
         generic_name: 'Oxymetazoline 0.05% Nasal Spray',
-        adult: { dosage_form: 'Drop', strength: '0.05%', schedule: '2 sprays SOS', meal_timing: 'Anytime', duration: 'SOS', special_instructions: 'তুলায় স্প্রে মাখিয়ে রক্ত পড়া নাকে আলতো করে গুঁজে রাখুন।' },
+        adult: { dosage_form: 'Spray', strength: '0.05%', schedule: '2 sprays SOS', meal_timing: 'Anytime', duration: 'SOS', special_instructions: 'তুলায় স্প্রে মাখিয়ে রক্ত পড়া নাকে আলতো করে গুঁজে রাখুন।' },
       },
       {
         brand_name: 'Traxyl',
@@ -149,7 +149,7 @@ export const ENT_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'অন্তঃকর্ণের রক্ত চলাচল স্বাভাবিক করতে বেটাহিস্টিন থেরাপি।',
     medicines: [
       {
-        brand_name: 'Vertina',
+        brand_name: 'Betatin',
         generic_name: 'Betahistine Dihydrochloride',
         adult: { dosage_form: 'Tab', strength: '16 mg', schedule: '1+0+1', meal_timing: 'With Meal', duration: '30-60 Days', special_instructions: 'খাবারের সাথে সকাল ও রাতে ১টি।' },
       },

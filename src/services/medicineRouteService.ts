@@ -108,14 +108,8 @@ export function detectMedicineCategory(
     f === 'drop' ||
     f === 'drops' ||
     f === 'spray' ||
-    combined.includes(' drop') ||
-    combined.includes(' spray') ||
-    combined.includes('eye drop') ||
-    combined.includes('ear drop') ||
-    combined.includes('nasal drop') ||
-    combined.includes('nasal spray') ||
-    combined.includes('moxifloxacin eye') ||
-    combined.includes('otobiotic')
+    /\b(eye\s*drop|ear\s*drop|nasal\s*drop|nasal\s*spray|sublingual\s*spray|ophthalmic|otic|moxifloxacin eye|otobiotic)\b/i.test(combined) ||
+    /\b(drop|drops|spray)\b/i.test(combined)
   ) {
     return 'drops';
   }
@@ -123,20 +117,12 @@ export function detectMedicineCategory(
   // 5. Inhalers & Respules
   if (
     f === 'inhaler' ||
-    f.includes('inhal') ||
-    combined.includes('inhaler') ||
-    combined.includes('rotacap') ||
-    combined.includes('respule') ||
-    combined.includes('rotahaler') ||
-    combined.includes('aerocort') ||
-    combined.includes('azmasol') ||
-    combined.includes('budesonide resp') ||
-    combined.includes('seretide')
+    /\b(inhaler|inhalation|rotacap|respule|rotahaler|dry powder inhaler|aerocort|azmasol|seretide|budesonide resp)\b/i.test(combined)
   ) {
     return 'inhaler';
   }
 
-  // 6. Creams / Ointments / Lotions / Gels
+  // 6. Creams / Ointments / Lotions / Gels / Shampoos / Topical Solutions
   if (
     f === 'cream' ||
     f === 'oint' ||
@@ -150,39 +136,13 @@ export function detectMedicineCategory(
     f.includes('মলম') ||
     f.includes('জেল') ||
     f.includes('লোশন') ||
-    combined.includes(' cream') ||
-    combined.includes(' oint') ||
-    combined.includes(' gel') ||
-    combined.includes(' lotion') ||
+    /\b(cream|oint|ointment|gel|lotion|shampoo|mouthwash|gargle|enema|hair\s*oil|benzyl\s*benzoate|minoxidil|permethrin|permin|scabex|lorex|afun|halovar|halovate|dermasol|betnovate|clobetasol|halobetasol|clotrimazole|miconazole|ketoconazole|terbinafine|econazole|luliconazole|fusidic|mupirocin|bactroban|burnsil)\b/i.test(combined) ||
     combined.includes('ক্রিম') ||
     combined.includes('মলম') ||
-    combined.includes('afun') ||
     combined.includes('এফান') ||
-    combined.includes('halovar') ||
-    combined.includes('halovate') ||
     combined.includes('হ্যালোভার') ||
     combined.includes('হ্যালোভেট') ||
-    combined.includes('permin') ||
-    combined.includes('পারমিন') ||
-    combined.includes('permethrin') ||
-    combined.includes('scabex') ||
-    combined.includes('lorex') ||
-    combined.includes('dermasol') ||
-    combined.includes('betnovate') ||
-    combined.includes('clobetasol') ||
-    combined.includes('halobetasol') ||
-    combined.includes('clotrimazole') ||
-    combined.includes('miconazole') ||
-    combined.includes('ketoconazole') ||
-    combined.includes('terbinafine') ||
-    combined.includes('econazole') ||
-    combined.includes('luliconazole') ||
-    combined.includes('fusidic') ||
-    combined.includes('mupirocin') ||
-    combined.includes('bactroban') ||
-    combined.includes('clofenac gel') ||
-    combined.includes('silver sulfadiazine') ||
-    combined.includes('burnsil')
+    combined.includes('পারমিন')
   ) {
     return 'topical';
   }

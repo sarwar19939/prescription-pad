@@ -10,10 +10,11 @@ import { ChevronDown, ChevronUp, RotateCcw, Sparkles, Stethoscope } from 'lucide
 import { db } from '@/db/localDb';
 import { extractAiGeneratedFindings, stripAiGeneratedFindings } from '@/lib/prescriptionFormatters';
 import { analyzeVitals } from '@/services/vitalsService';
-import type { Encounter, Vitals as VitalsT } from '@/types/schema';
+import { getPatientAgeYears } from '@/services/dosingEngine';
+import type { Encounter, Patient, Vitals as VitalsT } from '@/types/schema';
 import { ALL_NORMAL_OE_TEXT, OE_CATEGORIES } from './clinical-presets';
 import { ClinicalAutocompleteInput } from './clinical-autocomplete-input';
-import { searchOeSuggestions, type ClinicalSuggestionItem } from '@/services/clinicalAutocompleteService';
+import { searchOeSuggestions } from '@/services/clinicalAutocompleteService';
 
 const VITAL_FIELDS: Array<{ key: keyof VitalsT; label: string; unit: string; placeholder: string }> = [
   { key: 'bp', label: 'BP', unit: 'mmHg', placeholder: '120/80' },
@@ -101,7 +102,7 @@ const OPPOSING_PAIRS: Array<[RegExp, RegExp]> = [
   [/heart:\s*s1\s*\+?\s*s2/i, /murmur/i],
 ];
 
-export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
+export function ClinicalOeSection({ encounter, patient }: { encounter: Encounter; patient?: Patient }) {
   const [showAllOe, setShowAllOe] = useState(false);
   const [showVitalPresets, setShowVitalPresets] = useState(false);
   const [selectedOeTab, setSelectedOeTab] = useState(0);
@@ -118,14 +119,51 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
 
   const vitalsTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const oeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pendingVitalsRef = useRef<{ id: string; vitals: VitalsT } | null>(null);
+  const pendingOeRef = useRef<{ id: string; text: string } | null>(null);
+  const lastEncounterIdRef = useRef<string>(encounter.id);
+
+  const flushPending = () => {
+    if (vitalsTimer.current) {
+      clearTimeout(vitalsTimer.current);
+      vitalsTimer.current = null;
+    }
+    if (pendingVitalsRef.current) {
+      const { id, vitals } = pendingVitalsRef.current;
+      pendingVitalsRef.current = null;
+      void db.encounters.update(id, {
+        vitals, updated_at: new Date().toISOString(), sync_status: 'pending',
+      });
+    }
+    if (oeTimer.current) {
+      clearTimeout(oeTimer.current);
+      oeTimer.current = null;
+    }
+    if (pendingOeRef.current) {
+      const { id, text } = pendingOeRef.current;
+      pendingOeRef.current = null;
+      void db.encounters.update(id, {
+        clinical_findings: text, updated_at: new Date().toISOString(), sync_status: 'pending',
+      });
+    }
+  };
+
+  useEffect(() => () => flushPending(), []);
 
   useEffect(() => {
-    setLocalVitals({
-      bp: encounter.vitals?.bp || '', pulse: encounter.vitals?.pulse || '',
-      temp: encounter.vitals?.temp || '', weight: encounter.vitals?.weight || '',
-      spo2: encounter.vitals?.spo2 || '', fbs: encounter.vitals?.fbs || '',
-      rbs: encounter.vitals?.rbs || '',
-    });
+    const switched = lastEncounterIdRef.current !== encounter.id;
+    if (switched) {
+      flushPending();
+      lastEncounterIdRef.current = encounter.id;
+    }
+    if (switched || !pendingVitalsRef.current) {
+      setLocalVitals({
+        bp: encounter.vitals?.bp || '', pulse: encounter.vitals?.pulse || '',
+        temp: encounter.vitals?.temp || '', weight: encounter.vitals?.weight || '',
+        spo2: encounter.vitals?.spo2 || '', fbs: encounter.vitals?.fbs || '',
+        rbs: encounter.vitals?.rbs || '',
+      });
+    }
   }, [encounter.id, encounter.vitals]);
 
   useEffect(() => {
@@ -138,26 +176,41 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
         clinical_findings: clean,
         ai_suggested_notes: mergedAi,
         updated_at: new Date().toISOString(),
+        sync_status: 'pending',
       });
     }
-    setLocalOe(clean);
+    if (!pendingOeRef.current) {
+      setLocalOe(clean);
+    }
   }, [encounter.id, encounter.clinical_findings, encounter.ai_suggested_notes]);
 
   const saveVitalsDebounced = (nextVitals: VitalsT) => {
+    pendingVitalsRef.current = { id: encounter.id, vitals: nextVitals };
     if (vitalsTimer.current) clearTimeout(vitalsTimer.current);
     vitalsTimer.current = setTimeout(() => {
-      void db.encounters.update(encounter.id, {
-        vitals: nextVitals, updated_at: new Date().toISOString(), sync_status: 'pending',
-      });
+      vitalsTimer.current = null;
+      if (pendingVitalsRef.current) {
+        const { id, vitals } = pendingVitalsRef.current;
+        pendingVitalsRef.current = null;
+        void db.encounters.update(id, {
+          vitals, updated_at: new Date().toISOString(), sync_status: 'pending',
+        });
+      }
     }, 350);
   };
 
   const saveOeDebounced = (val: string) => {
+    pendingOeRef.current = { id: encounter.id, text: val };
     if (oeTimer.current) clearTimeout(oeTimer.current);
     oeTimer.current = setTimeout(() => {
-      void db.encounters.update(encounter.id, {
-        clinical_findings: val, updated_at: new Date().toISOString(), sync_status: 'pending',
-      });
+      oeTimer.current = null;
+      if (pendingOeRef.current) {
+        const { id, text } = pendingOeRef.current;
+        pendingOeRef.current = null;
+        void db.encounters.update(id, {
+          clinical_findings: text, updated_at: new Date().toISOString(), sync_status: 'pending',
+        });
+      }
     }, 350);
   };
 
@@ -221,7 +274,10 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
     saveOeDebounced(next);
   };
 
-  const vitalAnalysis = useMemo(() => analyzeVitals(localVitals), [localVitals]);
+  const vitalAnalysis = useMemo(
+    () => analyzeVitals(localVitals, patient ? getPatientAgeYears(patient) : undefined),
+    [localVitals, patient],
+  );
   const cell = 'h-8 w-full rounded-lg border border-slate-300 px-2 text-xs font-mono font-bold text-slate-900 outline-none focus:border-teal-600 focus:ring-1 focus:ring-teal-500/30';
 
   return (
@@ -253,7 +309,12 @@ export function ClinicalOeSection({ encounter }: { encounter: Encounter }) {
       {/* Vitals Grid with Free-Text Typing */}
       <div className="grid grid-cols-4 gap-1.5">
         {VITAL_FIELDS.map((f) => (
-          <label key={f.key} className="grid gap-0.5 text-[10px] font-semibold text-slate-600">
+          <label
+            key={f.key}
+            className={`grid gap-0.5 text-[10px] font-semibold text-slate-600 ${
+              f.key === 'bp' ? 'col-span-2' : ''
+            }`}
+          >
             <span className="flex items-center justify-between">
               <span
                 className="cursor-pointer hover:text-teal-700"

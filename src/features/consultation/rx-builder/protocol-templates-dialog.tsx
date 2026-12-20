@@ -14,18 +14,16 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import {
   Check,
   ChevronRight,
-  Clock,
   Edit3,
   Layers,
   Search,
   Sparkles,
-  Stethoscope,
   Wand2,
 } from 'lucide-react';
 import { db } from '@/db/localDb';
 import { generateUUID } from '@/lib/uuid';
 import { detectMedicineCategory, getCategoryDosageProfile } from '@/services/medicineRouteService';
-import type { DosageForm, Encounter, MealTiming, Patient, PrescriptionItem, TemplateMedicineItem } from '@/types/schema';
+import type { AgeGroupCategory, DosageForm, Encounter, MealTiming, Patient, PrescriptionItem, TemplateMedicineItem } from '@/types/schema';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -63,10 +61,27 @@ export function ProtocolTemplatesDialog({
   const [loading, setLoading] = useState(false);
 
   // Edit Template Dialog state
-  const [editingTemplate, setEditingTemplate] = useState<any | null>(null);
+  const [editingTemplate, setEditingTemplate] = useState<{
+    id?: string;
+    title: string;
+    titleBn: string;
+    category: string;
+    diseaseGroup: string;
+    ageGroup: AgeGroupCategory;
+    ageRangeLabel: string;
+    diagnosis: string[];
+    medicines: TemplateMedicineItem[];
+    advice: string[];
+    isCustom?: boolean;
+    tenantId?: string;
+  } | null>(null);
 
-  // Load custom templates from Dexie
-  const customTemplates = useLiveQuery(() => db.prescription_templates.toArray(), []) || [];
+  // Load custom templates scoped strictly to this tenant from Dexie
+  const customTemplates = useLiveQuery(
+    () => db.prescription_templates.where('tenant_id').equals(encounter.tenant_id).toArray(),
+    [encounter.tenant_id],
+    [],
+  ) || [];
 
   // Patient age-based category detection
   const patientAge = patient?.age ?? 30;
@@ -78,16 +93,19 @@ export function ProtocolTemplatesDialog({
     return { key: 'adult', label: 'পূর্ণবয়স্ক (১২+ বছর)' };
   }, [patientAge]);
 
-  // Combine builtin groups with doctor custom templates
+  // Combine builtin groups (cloned deeply so BUILTIN_DISEASE_GROUPS is never mutated) with doctor custom templates
   const allDiseaseGroups = useMemo(() => {
-    const groups: DiseaseGroupTemplateDef[] = [...BUILTIN_DISEASE_GROUPS];
+    const groups: DiseaseGroupTemplateDef[] = BUILTIN_DISEASE_GROUPS.map((g) => ({
+      ...g,
+      subTemplates: [...g.subTemplates],
+    }));
 
-    // Merge doctor's custom templates
     for (const ct of customTemplates) {
       const matchIdx = groups.findIndex(
         (g) => g.diseaseGroup.toLowerCase() === ct.disease_group.toLowerCase()
       );
-      const subItem = {
+      const subItem: DiseaseGroupTemplateDef['subTemplates'][number] & { isCustom?: boolean; id?: string } = {
+        id: ct.id,
         subId: ct.id,
         title: ct.title,
         titleBn: ct.title_bn || ct.title,
@@ -101,14 +119,14 @@ export function ProtocolTemplatesDialog({
       };
 
       if (matchIdx >= 0) {
-        groups[matchIdx].subTemplates.unshift(subItem as any);
+        groups[matchIdx].subTemplates.unshift(subItem);
       } else {
         groups.push({
           id: `custom_${ct.id}`,
           systemCategory: ct.category || 'General',
           diseaseGroup: ct.disease_group,
           diseaseGroupBn: `${ct.disease_group} (কাস্টম)`,
-          subTemplates: [subItem as any],
+          subTemplates: [subItem],
         });
       }
     }
@@ -145,7 +163,7 @@ export function ProtocolTemplatesDialog({
       const itemsToInsert: PrescriptionItem[] = activeSub.medicines.map((m: TemplateMedicineItem) => {
         const cat = detectMedicineCategory(m.dosage_form, m.brand_name, m.generic_name);
         const prof = getCategoryDosageProfile(cat, m.brand_name, m.generic_name);
-        const isNonOral = prof.hideMealTiming || (cat !== 'oral_solid' && cat !== 'syrup');
+        const hideMeal = prof.hideMealTiming;
         return {
           id: generateUUID(),
           tenant_id: tenantId,
@@ -155,8 +173,8 @@ export function ProtocolTemplatesDialog({
           generic_name: m.generic_name || '',
           dosage_form: (m.dosage_form as DosageForm) || 'Tab',
           strength: m.strength || '',
-          schedule: m.schedule || (isNonOral ? prof.defaultSchedule : '1+0+1'),
-          meal_timing: isNonOral ? undefined : ((m.meal_timing as MealTiming) || 'After Meal'),
+          schedule: m.schedule || (hideMeal ? prof.defaultSchedule : '1+0+1'),
+          meal_timing: hideMeal ? undefined : ((m.meal_timing as MealTiming) || 'After Meal'),
           duration: m.duration || prof.defaultDuration || '7 Days',
           special_instructions: m.special_instructions || '',
           route: prof.defaultRoute || '',

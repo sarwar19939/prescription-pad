@@ -1,36 +1,20 @@
 'use client';
 
 /**
- * Multi-Doctor Authentication, Recovery & Clinic Onboarding View:
- * Supports Supabase Auth (Sign In, Sign Up, Email Confirmation Resend, Password Recovery)
- * with offline session persistence and instant fallback.
+ * Admin-Provisioned Doctor Sign-In Page.
+ * Self-signup, password changes/resets, and passwordless Quick Access are intentionally disabled;
+ * accounts and passwords are issued exclusively by the clinic administrator.
  */
 import { Suspense, useEffect, useState } from 'react';
-import { useRouter, useSearchParams } from 'next/navigation';
-import {
-  AlertCircle,
-  CheckCircle2,
-} from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { AlertCircle, Lock, Loader2, Stethoscope, WifiOff } from 'lucide-react';
 
-import {
-  getCachedSession,
-  loginAsDrSarwar,
-  loginDoctor,
-  loginOfflineFallback,
-  requestPasswordReset,
-  resendConfirmationEmail,
-  signUpDoctor,
-  updatePassword,
-} from '@/services/auth';
-import { Card, CardContent } from '@/components/ui/card';
+import { getCachedSession, loginDoctor } from '@/services/auth';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { AuthHeader, type AuthMode } from './auth-header';
-import { EmailUnconfirmedAlert } from './email-unconfirmed-alert';
-import { LoginFooter } from './login-footer';
 import { QuotaAlert } from './quota-alert';
-import { SessionStatusBanners } from './session-status-banners';
-import { SignupFields } from './signup-fields';
 
 export default function LoginPage() {
   return (
@@ -42,67 +26,36 @@ export default function LoginPage() {
 
 function LoginFormContent() {
   const router = useRouter();
-  const searchParams = useSearchParams();
-  const initialMode: AuthMode =
-    searchParams.get('mode') === 'signup'
-      ? 'signup'
-      : searchParams.get('mode') === 'forgot'
-      ? 'forgot'
-      : searchParams.get('mode') === 'update-password'
-      ? 'update-password'
-      : 'signin';
-
-  const [mode, setMode] = useState<AuthMode>(initialMode);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [doctorName, setDoctorName] = useState('');
-  const [clinicName, setClinicName] = useState('');
-  const [specialty, setSpecialty] = useState('General Physician');
   const [loading, setLoading] = useState(false);
-  const [resending, setResending] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
   const [isOnline, setIsOnline] = useState(true);
   const [cachedUser, setCachedUser] = useState<string | null>(null);
 
   useEffect(() => {
-    setIsOnline(navigator.onLine);
-    const session = getCachedSession();
-    if (session) {
-      setCachedUser(session.doctorName || session.email);
-    }
-    if (typeof window !== 'undefined' && window.location.hash.includes('type=recovery')) {
-      setMode('update-password');
-    }
+    const syncStatus = () => {
+      setIsOnline(navigator.onLine);
+      const session = getCachedSession();
+      setCachedUser(session ? session.doctorName || session.email : null);
+    };
+    const t = setTimeout(syncStatus, 0);
+    window.addEventListener('online', syncStatus);
+    window.addEventListener('offline', syncStatus);
+    return () => {
+      clearTimeout(t);
+      window.removeEventListener('online', syncStatus);
+      window.removeEventListener('offline', syncStatus);
+    };
   }, []);
-
-  const handleModeChange = (newMode: AuthMode) => {
-    setMode(newMode);
-    setError(null);
-    setSuccess(null);
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
-    setSuccess(null);
     setLoading(true);
-
     try {
-      if (mode === 'signin') {
-        await loginDoctor(email, password);
-        router.push('/patients');
-      } else if (mode === 'signup') {
-        await signUpDoctor(email, password, clinicName, doctorName, specialty);
-        router.push('/patients');
-      } else if (mode === 'forgot') {
-        await requestPasswordReset(email);
-        setSuccess('পাসওয়ার্ড রিসেটের লিংক আপনার ইমেইলে পাঠানো হয়েছে। ইনবক্স অথবা Spam ফোল্ডার চেক করুন।');
-      } else if (mode === 'update-password') {
-        await updatePassword(password);
-        setSuccess('পাসওয়ার্ড সফলভাবে পরিবর্তন হয়েছে! রোগী তালিকায় নিয়ে যাওয়া হচ্ছে...');
-        setTimeout(() => router.push('/patients'), 1500);
-      }
+      await loginDoctor(email, password);
+      router.push('/patients');
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -110,91 +63,58 @@ function LoginFormContent() {
     }
   };
 
-  const handleResendConfirm = async () => {
-    if (!email) {
-      setError('অনুগ্রহ করে আগে ইমেইল ঠিকানাটি লিখুন।');
-      return;
-    }
-    setResending(true);
-    setError(null);
-    try {
-      await resendConfirmationEmail(email);
-      setSuccess('নতুন কনফার্মেশন লিংক পাঠানো হয়েছে! অনুগ্রহ করে আপনার জিমেইল ইনবক্স বা Spam ফোল্ডার চেক করে লিংকে ক্লিক করুন।');
-    } catch (err: any) {
-      setError(err?.message || 'কনফার্মেশন ইমেইল পাঠানো সম্ভব হয়নি।');
-    } finally {
-      setResending(false);
-    }
-  };
-
-  const handleInstantLogin = async () => {
-    if (!email) {
-      setError('অনুগ্রহ করে আগে আপনার ইমেইলটি লিখুন।');
-      return;
-    }
-    setLoading(true);
-    setError(null);
-    try {
-      await loginOfflineFallback(email);
-      router.push('/patients');
-    } catch (err: any) {
-      setError(err?.message || 'সরাসরি প্রবেশ করা সম্ভব হয়নি।');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleResetDatabase = async () => {
+    if (typeof window === 'undefined') return;
+    const confirmed = window.confirm('লোকাল ব্রাউজার ক্যাশ মুছে ফেলতে চান? সিঙ্ক না হওয়া ডাটা মুছে যাবে।');
+    if (!confirmed) return;
     try {
-      if (typeof window !== 'undefined') {
-        if (window.indexedDB) {
-          window.indexedDB.deleteDatabase('medrecord');
-        }
-        localStorage.removeItem('medrecord_initial_seed_done');
-      }
-    } catch (e) {
-      console.warn('Error clearing database:', e);
-    }
+      if (window.indexedDB) window.indexedDB.deleteDatabase('medrecord');
+      Object.keys(localStorage)
+        .filter((k) => k.startsWith('medrecord_'))
+        .forEach((k) => localStorage.removeItem(k));
+    } catch {}
     window.location.reload();
-  };
-
-  const handleQuickDrSarwar = async () => {
-    setLoading(true);
-    try {
-      await loginAsDrSarwar();
-      router.push('/patients');
-    } finally {
-      setLoading(false);
-    }
   };
 
   const errLower = error?.toLowerCase() ?? '';
   const isQuotaError = Boolean(
-    errLower && (errLower.includes('quotaexceedederror') || errLower.includes('backing store') || errLower.includes('full disk') || errLower.includes('storage quota'))
-  );
-  const isEmailNotConfirmed = errLower.includes('email not confirmed');
-  const isCloudUnreachable = Boolean(
-    error && (error.includes('CLOUD_UNREACHABLE') || errLower.includes('failed to fetch') || errLower.includes('enotfound'))
+    errLower && (errLower.includes('quotaexceedederror') || errLower.includes('backing store') || errLower.includes('storage quota')),
   );
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
       <Card className="w-full max-w-md border-slate-200 shadow-xl bg-white rounded-2xl">
-        <AuthHeader mode={mode} onModeChange={handleModeChange} />
+        <CardHeader className="text-center pb-3 space-y-2">
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-teal-600 to-emerald-700 text-white shadow-sm">
+            <Stethoscope className="h-6 w-6" />
+          </div>
+          <CardTitle className="text-xl font-bold text-slate-900">MedRecord লগইন</CardTitle>
+          <CardDescription className="text-xs text-slate-500">
+            অ্যাডমিন প্রদত্ত ইমেইল ও পাসওয়ার্ড দিয়ে আপনার চেম্বারে প্রবেশ করুন। যেকোনো ডিভাইস থেকে লগইন করলে আপনার সব ডাটা স্বয়ংক্রিয়ভাবে সিঙ্ক হবে।
+          </CardDescription>
+        </CardHeader>
 
         <form onSubmit={handleSubmit}>
           <CardContent className="space-y-3 text-xs pt-1">
-            <SessionStatusBanners
-              isOnline={isOnline}
-              cachedUser={cachedUser}
-              mode={mode}
-              onEnter={() => router.push('/patients')}
-            />
+            {!isOnline && (
+              <div className="rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-amber-900 flex items-center gap-2 text-[11px] font-medium">
+                <WifiOff className="h-4 w-4 shrink-0 text-amber-600" />
+                <span>অফলাইন মোড — নতুন লগইনের জন্য ইন্টারনেট প্রয়োজন।</span>
+              </div>
+            )}
 
-            {success && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-emerald-800 text-xs flex items-start gap-2">
-                <CheckCircle2 className="h-4 w-4 shrink-0 mt-0.5 text-emerald-600" />
-                <p className="text-[11px] leading-relaxed font-medium">{success}</p>
+            {cachedUser && (
+              <div className="rounded-xl border border-teal-200 bg-teal-50/70 p-2.5 flex items-center justify-between gap-2">
+                <span className="text-[11px] text-teal-900">
+                  চলমান সেশন: <b>{cachedUser}</b>
+                </span>
+                <button
+                  type="button"
+                  onClick={() => router.push('/patients')}
+                  className="text-[11px] font-bold text-teal-800 bg-white border border-teal-300 px-2.5 py-1 rounded-lg hover:bg-teal-100"
+                >
+                  প্রবেশ করুন →
+                </button>
               </div>
             )}
 
@@ -202,95 +122,55 @@ function LoginFormContent() {
               <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-rose-800 text-xs space-y-2">
                 <div className="flex items-start gap-2">
                   <AlertCircle className="h-4 w-4 shrink-0 mt-0.5 text-rose-600" />
-                  <div className="space-y-1">
-                    <strong className="font-bold text-rose-900 block">
-                      {isQuotaError ? 'স্টোরেজ এরর (Disk Full)' : 'লগইন বা রেজিস্ট্রেশনে সমস্যা হয়েছে'}
-                    </strong>
-                    <p className="text-[11px] leading-relaxed text-rose-800">{error}</p>
-                  </div>
+                  <p className="text-[11px] leading-relaxed font-medium">{error}</p>
                 </div>
-
-                {isEmailNotConfirmed && (
-                  <EmailUnconfirmedAlert
-                    resending={resending}
-                    onResend={handleResendConfirm}
-                    onInstantLogin={handleInstantLogin}
-                  />
-                )}
-
-                {isCloudUnreachable && (
-                  <button
-                    type="button"
-                    onClick={handleInstantLogin}
-                    className="w-full h-8 rounded-lg bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs shadow-xs"
-                  >
-                    ক্লাউড ছাড়াই অফলাইন চেম্বারে প্রবেশ করুন →
-                  </button>
-                )}
-
                 {isQuotaError && <QuotaAlert onResetDatabase={handleResetDatabase} />}
               </div>
             )}
 
-            {mode === 'signup' && (
-              <SignupFields
-                doctorName={doctorName}
-                setDoctorName={setDoctorName}
-                clinicName={clinicName}
-                setClinicName={setClinicName}
-                specialty={specialty}
-                setSpecialty={setSpecialty}
+            <div>
+              <Label htmlFor="login-email" className="text-xs font-bold text-slate-700">ইমেইল ঠিকানা (Email Address) *</Label>
+              <Input
+                id="login-email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="doctor@example.com"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                className="mt-1 h-10 text-xs rounded-xl border-slate-300"
               />
-            )}
+            </div>
 
-            {mode !== 'update-password' && (
-              <div>
-                <Label className="text-xs font-bold text-slate-700">ইমেইল ঠিকানা (Email Address) *</Label>
-                <Input
-                  type="email"
-                  required
-                  placeholder="doctor@example.com"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                  className="mt-1 h-9 text-xs rounded-xl border-slate-300"
-                />
-              </div>
-            )}
-
-            {(mode === 'signin' || mode === 'signup' || mode === 'update-password') && (
-              <div>
-                <div className="flex items-center justify-between">
-                  <Label className="text-xs font-bold text-slate-700">
-                    {mode === 'update-password' ? 'নতুন পাসওয়ার্ড (New Password) *' : 'পাসওয়ার্ড (Password) *'}
-                  </Label>
-                  {mode === 'signin' && (
-                    <button
-                      type="button"
-                      onClick={() => handleModeChange('forgot')}
-                      className="text-[11px] text-teal-700 hover:text-teal-900 font-semibold hover:underline"
-                    >
-                      পাসওয়ার্ড ভুলে গেছেন?
-                    </button>
-                  )}
-                </div>
-                <Input
-                  type="password"
-                  required
-                  placeholder="••••••••"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="mt-1 h-9 text-xs rounded-xl border-slate-300"
-                />
-              </div>
-            )}
+            <div>
+              <Label htmlFor="login-password" className="text-xs font-bold text-slate-700">পাসওয়ার্ড (Password) *</Label>
+              <Input
+                id="login-password"
+                type="password"
+                required
+                autoComplete="current-password"
+                placeholder="••••••••"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                className="mt-1 h-10 text-xs rounded-xl border-slate-300"
+              />
+            </div>
           </CardContent>
 
-          <LoginFooter
-            mode={mode}
-            loading={loading}
-            onModeChange={handleModeChange}
-            onQuickDrSarwar={handleQuickDrSarwar}
-          />
+          <CardFooter className="flex flex-col gap-3 pt-2 pb-5">
+            <Button
+              type="submit"
+              disabled={loading}
+              className="w-full h-10 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-bold text-xs gap-2"
+            >
+              {loading ? <><Loader2 className="h-4 w-4 animate-spin" /> যাচাই হচ্ছে…</> : 'লগইন করুন (Sign In)'}
+            </Button>
+
+            <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-500 text-center">
+              <Lock className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+              <span>নতুন অ্যাকাউন্ট বা পাসওয়ার্ড পরিবর্তনের জন্য অ্যাডমিনের সাথে যোগাযোগ করুন।</span>
+            </div>
+          </CardFooter>
         </form>
       </Card>
     </div>

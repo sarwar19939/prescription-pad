@@ -12,10 +12,10 @@ import {
   FlaskConical,
   History,
   Loader2,
-  Sparkles,
 } from 'lucide-react';
 
 import { db } from '@/db/localDb';
+import { getCurrentTenantId } from '@/services/auth';
 import { findTodayEncounter } from './copy-rx';
 import { PatientBanner } from './patient-banner';
 import { HistoryTimeline } from './history-timeline';
@@ -29,9 +29,13 @@ export function ConsultationClient({ patientId }: { patientId: string }) {
   const [leftTab, setLeftTab] = useState<'history' | 'labs'>('history');
   const [copilotOpen, setCopilotOpen] = useState(false);
 
-  // `null` = still loading, `undefined` = patient not found in Dexie.
+  // `null` = still loading, `undefined` = patient not found (or belongs to another tenant).
   const patient = useLiveQuery(
-    () => db.patients.get(patientId),
+    async () => {
+      const row = await db.patients.get(patientId);
+      if (!row || row.tenant_id !== getCurrentTenantId()) return undefined;
+      return row;
+    },
     [patientId],
     null,
   );
@@ -92,7 +96,7 @@ export function ConsultationClient({ patientId }: { patientId: string }) {
           <button
             type="button"
             onClick={() => setViewMode('split')}
-            className={`hidden sm:flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all shrink-0 ${
+            className={`hidden lg:flex items-center gap-1.5 rounded-lg px-3 py-1.5 transition-all shrink-0 ${
               viewMode === 'split' ? 'bg-white text-teal-800 shadow-xs' : 'text-slate-600 hover:text-slate-900'
             }`}
           >
@@ -108,15 +112,6 @@ export function ConsultationClient({ patientId }: { patientId: string }) {
             <History className="h-3.5 w-3.5 text-teal-600" /> History &amp; Labs ({historyCount + labCount})
           </button>
         </div>
-
-        <Button
-          type="button"
-          variant="outline"
-          onClick={() => setCopilotOpen(true)}
-          className="h-8 sm:h-9 gap-1.5 border-indigo-200 text-indigo-700 bg-indigo-50 hover:bg-indigo-100 font-semibold text-xs rounded-xl px-2.5 sm:px-3.5 shadow-2xs ml-auto sm:ml-0"
-        >
-          <Sparkles className="h-3.5 w-3.5 text-indigo-600" /> AI Co-Pilot
-        </Button>
       </div>
 
       {/* Workspace Content according to View Mode */}
@@ -161,7 +156,7 @@ export function ConsultationClient({ patientId }: { patientId: string }) {
 
         {viewMode === 'split' && (
           <div className="grid grid-cols-1 lg:grid-cols-[38%_62%] gap-6">
-            <div className="flex flex-col gap-4 border-r border-slate-200 pr-4">
+            <div className="flex flex-col gap-4 lg:border-r lg:border-slate-200 lg:pr-4">
               <div className="inline-flex rounded-xl border border-slate-200 bg-slate-100 p-1 text-xs font-semibold">
                 <button
                   type="button"

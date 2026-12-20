@@ -17,8 +17,8 @@ export const UROLOGY_LOWER_PROTOCOLS: DiseaseProtocolTemplate[] = [
       },
       {
         brand_name: 'Citrosol',
-        generic_name: 'Disodium Hydrogen Citrate Liquid',
-        adult: { dosage_form: 'Syr', strength: 'Standard', schedule: '2 spoons TDS with water', meal_timing: 'After Meal', duration: '5 Days', special_instructions: '১ গ্লাস পানিতে ২ চামচ মিশিয়ে দিনে ৩ বার পান করুন।' },
+        generic_name: 'Potassium Citrate + Citric Acid (avoid in CKD / hyperkalemia / ACEi / ARB)',
+        adult: { dosage_form: 'Syr', strength: '(1500 mg+250 mg)/5 ml', schedule: '2 spoons TDS with water', meal_timing: 'After Meal', duration: '5 Days', special_instructions: '১ গ্লাস পানিতে মিশিয়ে সেব্য। কিডনি রোগ (CKD) বা উচ্চ পটাশিয়ামে নিষিদ্ধ।' },
       },
     ],
     adviceBn: [

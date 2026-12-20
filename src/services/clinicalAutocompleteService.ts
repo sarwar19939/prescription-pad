@@ -4,6 +4,7 @@
  * Integrates official DGHS presets with live Dexie encounter/patient draft records.
  */
 import { db } from '@/db/localDb';
+import { getCurrentTenantId } from '@/services/auth';
 import {
   ALL_CHIEF_COMPLAINTS_BY_CATEGORY,
   HISTORY_CATEGORIES,
@@ -96,9 +97,17 @@ export async function searchComplaintSuggestions(
     }
   }
 
-  // 2. Draft / past encounter items from Dexie
+  // 2. Draft / past encounter items from Dexie (tenant-scoped)
   try {
-    const recent = await db.encounters.orderBy('visit_date').reverse().limit(30).toArray();
+    const tenantId = getCurrentTenantId();
+    const recent = tenantId
+      ? await db.encounters
+          .where('tenant_id')
+          .equals(tenantId)
+          .reverse()
+          .limit(30)
+          .toArray()
+      : [];
     for (const enc of recent) {
       for (const cc of enc.chief_complaints || []) {
         const raw = cc.split(/[-:(]/)[0].trim();
@@ -150,16 +159,19 @@ export async function searchHistorySuggestions(
           label: item,
           category: cat.title.split(' ')[0],
           source: 'preset',
-          type: cat.type as any,
+          type: cat.type as ClinicalSuggestionItem['type'],
           hasQualifier: cat.type === 'chronic' || cat.type === 'gynae' || Boolean(getQualifierKey(item)),
         });
       }
     }
   }
 
-  // Draft / previous patient records
+  // Draft / previous patient records (tenant-scoped)
   try {
-    const patients = await db.patients.limit(30).toArray();
+    const tenantId = getCurrentTenantId();
+    const patients = tenantId
+      ? await db.patients.where('tenant_id').equals(tenantId).limit(30).toArray()
+      : [];
     for (const p of patients) {
       for (const cond of p.chronic_conditions || []) {
         const base = cond.split(/[-:(]/)[0].trim();
@@ -244,9 +256,17 @@ export async function searchOeSuggestions(
     }
   }
 
-  // Draft encounter findings from Dexie
+  // Draft encounter findings from Dexie (tenant-scoped)
   try {
-    const recent = await db.encounters.orderBy('visit_date').reverse().limit(30).toArray();
+    const tenantId = getCurrentTenantId();
+    const recent = tenantId
+      ? await db.encounters
+          .where('tenant_id')
+          .equals(tenantId)
+          .reverse()
+          .limit(30)
+          .toArray()
+      : [];
     for (const enc of recent) {
       if (!enc.clinical_findings) continue;
       const findings = enc.clinical_findings.split(/[\n,;]+/).map((s) => s.trim());

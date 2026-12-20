@@ -16,9 +16,9 @@ export const GYNAE_INFECTIONS_PROTOCOLS: DiseaseProtocolTemplate[] = [
         adult: { dosage_form: 'Cap', strength: '150 mg', schedule: '1 cap stat single dose', meal_timing: 'After Meal', duration: 'Repeat day 3 if severe', special_instructions: 'খাবারের পর একবারে ১টি ক্যাপসুল সেবন করুন।' },
       },
       {
-        brand_name: 'Candid Vaginal Pessary',
-        generic_name: 'Clotrimazole Vaginal Suppository (100 mg / 500 mg)',
-        adult: { dosage_form: 'Drop', strength: '500 mg', schedule: '1 pessary at bedtime', meal_timing: 'Anytime', duration: 'Single dose', special_instructions: 'রাতে শোয়ার সময় যোনিপথের গভীরে ১টি সাপোজিটরি প্রবেশ করান।' },
+        brand_name: 'Afun VT',
+        generic_name: 'Clotrimazole Vaginal Tablet',
+        adult: { dosage_form: 'Pessary', strength: '200 mg', schedule: '1 pessary at bedtime', meal_timing: 'Anytime', duration: '3 Days', special_instructions: 'রাতে শোয়ার সময় যোনিপথের গভীরে ১টি ট্যাবলেট প্রবেশ করান।' },
       },
     ],
     adviceBn: [
@@ -56,7 +56,7 @@ export const GYNAE_INFECTIONS_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'বুকের দুধ খাওয়ানো চালু রাখা, স্তন খালি করা ও ফ্লুক্লক্সাসিলিন অ্যান্টিবায়োটিক।',
     medicines: [
       {
-        brand_name: 'Flugal',
+        brand_name: 'Flupen',
         generic_name: 'Flucloxacillin',
         adult: { dosage_form: 'Cap', strength: '500 mg', schedule: '1+1+1+1', meal_timing: 'Before Meal', duration: '10-14 Days', special_instructions: 'খাবারের আধা ঘণ্টা আগে খালি পেটে।' },
       },

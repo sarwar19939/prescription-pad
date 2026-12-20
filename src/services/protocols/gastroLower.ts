@@ -71,19 +71,14 @@ export const GASTRO_LOWER_PROTOCOLS: DiseaseProtocolTemplate[] = [
     titleBn: 'অ্যামিবিক আমাশয় ও পেট কামড়ানো',
     category: 'Gastrointestinal & Liver',
     diagnosisMatch: ['amoebiasis', 'amoebic dysentery', 'অ্যামিবা', 'tenesmus with mucus stool'],
-    description: 'Luminal & tissue amoebicide therapy targeting Entamoeba histolytica.',
-    descriptionBn: 'পেট কামড়ানো ও মিউকাস মল দূরীকরণে মেট্রোনিডাজল বা সেকনিডাজল কোর্স।',
+    description: 'Single-dose Secnidazole (or alternative Metronidazole 400mg TDS x 5-7d — do NOT combine both).',
+    descriptionBn: 'পেট কামড়ানো ও মিউকাস মল দূরীকরণে শুধু যেকোনো একটি (সেকনিডাজল অথবা মেট্রোনিডাজল)।',
     medicines: [
-      {
-        brand_name: 'Secnid',
-        generic_name: 'Secnidazole',
-        adult: { dosage_form: 'Tab', strength: '1 g', schedule: '2 tabs single dose', meal_timing: 'After Meal', duration: '1 Day', special_instructions: 'রাতে খাবারের পর একবারে ২টি ট্যাবলেট একসাথে সেবন করুন।' },
-      },
       {
         brand_name: 'Filmet',
         generic_name: 'Metronidazole',
-        adult: { dosage_form: 'Tab', strength: '400 mg', schedule: '1+1+1', meal_timing: 'After Meal', duration: '5-7 Days', special_instructions: 'খাবারের পর নিয়মিত সেব্য।' },
-        pediatric: { dosage_form: 'Syr', strength: '200 mg/5 ml', schedule: '1+1+1', meal_timing: 'After Meal', duration: '5 Days', special_instructions: 'পরিমাপ অনুযায়ী খাওয়ান।' },
+        adult: { dosage_form: 'Tab', strength: '400 mg', schedule: '1+1+1', meal_timing: 'After Meal', duration: '5-7 Days', special_instructions: 'খাবারের পর নিয়মিত সেব্য (সেকনিডাজলের সাথে একসাথে নয়)।' },
+        pediatric: { dosage_form: 'Syr', strength: '200 mg/5 ml', schedule: '1+1+1', meal_timing: 'After Meal', duration: '5 Days', special_instructions: 'ওজন অনুযায়ী পরিমাপ করে খাওয়ান।' },
       },
     ],
     adviceBn: [
@@ -106,9 +101,9 @@ export const GASTRO_LOWER_PROTOCOLS: DiseaseProtocolTemplate[] = [
         adult: { dosage_form: 'Tab', strength: '135 mg', schedule: '1+1+1', meal_timing: 'Before Meal', duration: '30 Days', special_instructions: 'খাবারের ২০ মিনিট পূর্বে সেব্য।' },
       },
       {
-        brand_name: 'Fluanxol',
+        brand_name: 'Angenta',
         generic_name: 'Flupentixol + Melitracen',
-        adult: { dosage_form: 'Tab', strength: '0.5mg+10mg', schedule: '1+1+0', meal_timing: 'After Meal', duration: '14-30 Days', special_instructions: 'মানসিক চাপ ও পেটের অস্থিরতা উপশমে সকাল ও দুপুরে।' },
+        adult: { dosage_form: 'Tab', strength: '0.5 mg+10 mg', schedule: '1+1+0', meal_timing: 'After Meal', duration: '14-30 Days', special_instructions: 'মানসিক চাপ ও পেটের অস্থিরতা উপশমে সকাল ও দুপুরে।' },
       },
     ],
     adviceBn: [
@@ -134,7 +129,7 @@ export const GASTRO_LOWER_PROTOCOLS: DiseaseProtocolTemplate[] = [
       {
         brand_name: 'Ispaghula Husk',
         generic_name: 'Psyllium Husk',
-        adult: { dosage_form: 'Syr', strength: 'Standard', schedule: '1 spoon BD', meal_timing: 'After Meal', duration: '30 Days', special_instructions: 'পানিতে ভিজিয়ে সাথে সাথে খেয়ে ফেলবেন।' },
+        adult: { dosage_form: 'Sachet', strength: 'Standard', schedule: '1 sachet BD', meal_timing: 'After Meal', duration: '30 Days', special_instructions: 'পানিতে ভিজিয়ে সাথে সাথে খেয়ে ফেলবেন।' },
       },
     ],
     adviceBn: [
@@ -178,9 +173,9 @@ export const GASTRO_LOWER_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'মলদ্বার শিথিল করতে মলম ও মল নরম রাখার কম্বিনেশন।',
     medicines: [
       {
-        brand_name: 'Angical Ointment',
-        generic_name: 'Diltiazem 2% Gel',
-        adult: { dosage_form: 'Oint', strength: '2%', schedule: '1+0+1', meal_timing: 'Anytime', duration: '6-8 Weeks', special_instructions: 'পায়ুপথের ভেতরে আধা ইঞ্চি পরিমাণ আঙুল দিয়ে মেখে দিন।' },
+        brand_name: 'Anusol / Lidocaine',
+        generic_name: 'Lidocaine / Topical Hydrocortisone (note: verify compounded Diltiazem 2% gel)',
+        adult: { dosage_form: 'Oint', strength: 'Standard', schedule: '1+0+1', meal_timing: 'Anytime', duration: '14 Days', special_instructions: 'মলত্যাগের পর পায়ুপথ পরিষ্কার করে আলতো করে লাগান।' },
       },
       {
         brand_name: 'Lactu',

@@ -37,6 +37,7 @@ export function ClinicalAutocompleteInput({
   useEffect(() => {
     let active = true;
     const q = value.trim();
+    let resetTimer: ReturnType<typeof setTimeout> | null = null;
     if (q.length >= 1) {
       searchFn(q).then((results) => {
         if (active) {
@@ -46,12 +47,17 @@ export function ClinicalAutocompleteInput({
         }
       });
     } else {
-      setSuggestions([]);
-      setOpen(false);
-      setHighlightedIndex(-1);
+      resetTimer = setTimeout(() => {
+        if (active) {
+          setSuggestions([]);
+          setOpen(false);
+          setHighlightedIndex(-1);
+        }
+      }, 0);
     }
     return () => {
       active = false;
+      if (resetTimer) clearTimeout(resetTimer);
     };
   }, [value, searchFn]);
 

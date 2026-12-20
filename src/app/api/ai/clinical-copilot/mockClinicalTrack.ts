@@ -8,7 +8,21 @@ import { DISEASE_PROTOCOL_TEMPLATES } from '@/services/protocolTemplatesData';
 import { FEVER_TRACK, GASTRIC_TRACK, GASTRO_TRACK, type CategoryTrackData } from './clinicalTracksData';
 import { auditPrescriptionContradictions } from './prescriptionAuditEngine';
 
-export function mockClinicalTrack(context: any) {
+interface ClinicalTrackContext {
+  current_complaints?: string[];
+  allergies?: string[];
+  chronic_conditions?: string[];
+  drug_history?: string[];
+  current_medicines?: string[];
+  currentMedicines?: string[];
+  clinicalFindings?: string;
+  activeDiagnoses?: string[];
+  active_diagnoses?: string[];
+  doctor_answers?: Record<string, string>;
+  age?: number | string;
+}
+
+export function mockClinicalTrack(context: ClinicalTrackContext) {
   const complaints: string[] = context?.current_complaints || [];
   const allergies: string[] = context?.allergies || [];
   const conditions: string[] = context?.chronic_conditions || [];
@@ -17,11 +31,10 @@ export function mockClinicalTrack(context: any) {
   const findings: string = context?.clinicalFindings || '';
   const activeDiagnoses: string[] = context?.activeDiagnoses || context?.active_diagnoses || [];
   const answers: Record<string, string> = context?.doctor_answers || {};
-  const patientAge: number = Number(context?.age) || 35;
+  const rawAge = Number(context?.age);
+  const patientAge: number = Number.isFinite(rawAge) && rawAge >= 0 ? rawAge : 35;
 
   const text = `${complaints.join(' ')} ${conditions.join(' ')} ${findings} ${activeDiagnoses.join(' ')}`.toLowerCase();
-  const medsText = currentMeds.join(' ').toLowerCase();
-  const dhText = drugHistory.join(' ').toLowerCase();
 
   // 1. Audit Prescription for Contradictions & Medical Errors
   const { contradictions, auditStatus, auditSummary } = auditPrescriptionContradictions({

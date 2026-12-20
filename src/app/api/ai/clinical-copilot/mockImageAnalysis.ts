@@ -22,7 +22,7 @@ import {
   getVitiligoProtocol,
 } from './mockDermProtocolsExtended';
 
-export function mockImageAnalysis(payload: any) {
+export function mockImageAnalysis(payload: { clinicalNotes?: string; fileName?: string; imageBase64?: string; mimeType?: string }) {
   const notes = (payload?.clinicalNotes || '').toLowerCase();
   const fileName = (payload?.fileName || '').toLowerCase();
   const combined = `${notes} ${fileName}`;

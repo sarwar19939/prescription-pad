@@ -1,17 +1,22 @@
 /**
- * MedRecord — Bidirectional Offline-to-Cloud Sync Engine.
+ * MedRecord — Bidirectional Multi-Device Offline-to-Cloud Sync Engine.
  *
- * Synchronizes local Dexie.js (IndexedDB) with Supabase (PostgreSQL).
- * - Push: drains pending local records to Supabase using upsert.
- * - Pull: downloads remote changes since last_sync_timestamp with conflict resolution.
- * - Normalizes remote timestamps & arrays so Postgres timestamptz never breaks local date keys.
+ * - Strictly verifies active Supabase Auth user matches tenantId before syncing.
+ * - Full-pull mode (`fullPull: true`) pulls ALL historical records on new device sign-in.
+ * - Advances `lastSync` timestamp ONLY when zero push/pull errors occurred.
+ * - Protects concurrent local edits made while upsert is in flight.
+ * - Merges `tenants` safely (never overwrites pending local edits).
+ * - Syncs custom `medicine_catalog` items too.
  */
+import type { EntityTable, InsertType } from 'dexie';
 import { db } from '@/db/localDb';
 import { getSupabaseClient } from '@/db/supabase';
 import { getCurrentTenantId } from './auth';
+import { isCustomMedicine } from './medexService';
 import type {
   Encounter,
   InvestigationReport,
+  MedicineCatalog,
   Patient,
   PrescriptionItem,
   PrescriptionTemplate,
@@ -44,7 +49,7 @@ function notify(data: SyncResult | { syncing: boolean }) {
 }
 
 async function mergeRemoteRecords<T extends { id: string; updated_at?: string; sync_status?: string }>(
-  table: any,
+  table: EntityTable<T, 'id'>,
   remoteRecords: T[],
   justPushedIds: Set<string>,
   normalize?: (r: T) => T,
@@ -53,9 +58,9 @@ async function mergeRemoteRecords<T extends { id: string; updated_at?: string; s
 
   const ids = remoteRecords.map((r) => r.id);
   const localExisting = await table.where('id').anyOf(ids).toArray();
-  const localMap = new Map<string, T>(localExisting.map((l: T) => [l.id, l]));
+  const localMap = new Map<string, T>(localExisting.map((l) => [l.id, l]));
 
-  const toPut: T[] = [];
+  const toPut: InsertType<T, 'id'>[] = [];
   for (const raw of remoteRecords) {
     if (justPushedIds.has(raw.id)) continue;
 
@@ -66,7 +71,7 @@ async function mergeRemoteRecords<T extends { id: string; updated_at?: string; s
       const remoteTime = remote.updated_at ? new Date(remote.updated_at).getTime() : 0;
       if (localTime >= remoteTime) continue;
     }
-    toPut.push(remote);
+    toPut.push(remote as InsertType<T, 'id'>);
   }
 
   if (toPut.length > 0) {
@@ -75,8 +80,8 @@ async function mergeRemoteRecords<T extends { id: string; updated_at?: string; s
   return toPut.length;
 }
 
-/** Runs a full bidirectional sync cycle. */
-export async function runSync(options?: { force?: boolean }): Promise<SyncResult> {
+/** Runs a full bidirectional sync cycle across all tenant tables. */
+export async function runSync(options?: { force?: boolean; fullPull?: boolean }): Promise<SyncResult> {
   if (isSyncRunning) {
     return {
       success: false,
@@ -88,7 +93,7 @@ export async function runSync(options?: { force?: boolean }): Promise<SyncResult
   }
 
   const client = getSupabaseClient();
-  if (!client || (!navigator.onLine && !options?.force)) {
+  if (!client || (typeof navigator !== 'undefined' && !navigator.onLine)) {
     return {
       success: false,
       pushedCount: 0,
@@ -109,8 +114,15 @@ export async function runSync(options?: { force?: boolean }): Promise<SyncResult
   const justPushedIds = new Set<string>();
 
   try {
+    // Verify active Supabase Auth session matches tenantId to stop cross-tenant or unauthenticated sync
+    const { data: userRes, error: authErr } = await client.auth.getUser();
+    if (authErr || !userRes?.user || userRes.user.id !== tenantId) {
+      errors.push('ক্লাউড সিঙ্কের জন্য আবার লগইন করুন।');
+      return { success: false, pushedCount: 0, pulledCount: 0, errors, timestamp: syncStartTime };
+    }
+
     // 1. PUSH PHASE: local 'pending' -> cloud (tenant-isolated)
-    const [pendingTenants, pendingPatients, pendingEncounters, pendingRxItems, pendingReports, pendingTemplates] =
+    const [pendingTenants, pendingPatients, pendingEncounters, pendingRxItems, pendingReports, pendingTemplates, pendingCustomMeds] =
       await Promise.all([
         db.tenants.where('id').equals(tenantId).and((t) => t.sync_status === 'pending').toArray(),
         db.patients.where('tenant_id').equals(tenantId).and((p) => p.sync_status === 'pending').toArray(),
@@ -118,15 +130,17 @@ export async function runSync(options?: { force?: boolean }): Promise<SyncResult
         db.prescription_items.where('tenant_id').equals(tenantId).and((i) => i.sync_status === 'pending').toArray(),
         db.investigation_reports.where('tenant_id').equals(tenantId).and((r) => r.sync_status === 'pending').toArray(),
         db.prescription_templates.where('tenant_id').equals(tenantId).and((t) => t.sync_status === 'pending').toArray(),
+        db.medicine_catalog.where('tenant_id').equals(tenantId).and((m) => m.sync_status === 'pending' && isCustomMedicine(m)).toArray(),
       ]);
 
-    const pushTable = async <T extends { id: string }>(
+    const pushTable = async <T extends { id: string; updated_at?: string; sync_status?: string }>(
       name: string,
       rows: T[],
-      dexieTable: any,
+      dexieTable: EntityTable<T, 'id'>,
       sanitize?: (r: T) => Record<string, unknown>,
     ) => {
       if (rows.length === 0) return;
+      const pushedVersions = new Map(rows.map((r) => [r.id, r.updated_at]));
       const payload = rows.map((r) => ({ ...(sanitize ? sanitize(r) : r), sync_status: 'synced' }));
       const { error } = await client.from(name).upsert(payload);
       if (error) {
@@ -134,7 +148,13 @@ export async function runSync(options?: { force?: boolean }): Promise<SyncResult
       } else {
         const ids = rows.map((r) => r.id);
         ids.forEach((id) => justPushedIds.add(id));
-        await dexieTable.where('id').anyOf(ids).modify({ sync_status: 'synced' });
+        // Protect concurrent local edits made while upsert was in flight
+        await dexieTable.where('id').anyOf(ids).modify((item) => {
+          const rec = item as { id: string; updated_at?: string; sync_status?: string };
+          if (rec.updated_at === pushedVersions.get(rec.id)) {
+            rec.sync_status = 'synced';
+          }
+        });
         pushedCount += rows.length;
       }
     };
@@ -144,13 +164,15 @@ export async function runSync(options?: { force?: boolean }): Promise<SyncResult
     await pushTable('encounters', pendingEncounters, db.encounters);
     await pushTable('prescription_items', pendingRxItems, db.prescription_items);
     await pushTable('investigation_reports', pendingReports, db.investigation_reports, (r) => {
-      const { local_file_blob: _blob, ...rest } = r;
+      const rest: Record<string, unknown> = { ...r };
+      delete rest.local_file_blob;
       return rest;
     });
     await pushTable('prescription_templates', pendingTemplates, db.prescription_templates);
+    await pushTable('medicine_catalog', pendingCustomMeds, db.medicine_catalog);
 
-    // 2. PULL PHASE: cloud records updated > last_sync -> local Dexie
-    const lastSync = getLastSyncTimestamp(tenantId);
+    // 2. PULL PHASE: full history on fresh sign-in, incremental delta thereafter
+    const lastSync = options?.fullPull ? '1970-01-01T00:00:00.000Z' : getLastSyncTimestamp(tenantId);
 
     const { data: remoteTenant, error: errTenant } = await client
       .from('tenants')
@@ -160,14 +182,13 @@ export async function runSync(options?: { force?: boolean }): Promise<SyncResult
       .maybeSingle();
 
     if (errTenant) errors.push(`Tenant pull error: ${errTenant.message}`);
-    else if (remoteTenant && !justPushedIds.has((remoteTenant as Tenant).id)) {
-      await db.tenants.put({ ...(remoteTenant as Tenant), sync_status: 'synced' as const });
-      pulledCount += 1;
+    else if (remoteTenant) {
+      pulledCount += await mergeRemoteRecords<Tenant>(db.tenants, [remoteTenant as Tenant], justPushedIds);
     }
 
     const pullTable = async <T extends { id: string; updated_at?: string; sync_status?: string }>(
       name: string,
-      dexieTable: any,
+      dexieTable: EntityTable<T, 'id'>,
       normalize?: (r: T) => T,
     ) => {
       const { data, error } = await client
@@ -184,8 +205,14 @@ export async function runSync(options?: { force?: boolean }): Promise<SyncResult
     await pullTable<PrescriptionItem>('prescription_items', db.prescription_items, normalizeRemoteRxItem);
     await pullTable<InvestigationReport>('investigation_reports', db.investigation_reports, normalizeRemoteReport);
     await pullTable<PrescriptionTemplate>('prescription_templates', db.prescription_templates);
+    await pullTable<MedicineCatalog>('medicine_catalog', db.medicine_catalog);
 
-    setLastSyncTimestamp(tenantId, syncStartTime);
+    // Advance sync cursor ONLY when every push & pull succeeded (never skip missed rows!)
+    if (errors.length === 0) {
+      // Subtract 60s skew buffer to absorb minor client/server clock drift safely
+      const safeCursor = new Date(Date.now() - 60_000).toISOString();
+      setLastSyncTimestamp(tenantId, safeCursor);
+    }
   } catch (e) {
     errors.push(e instanceof Error ? e.message : String(e));
   } finally {

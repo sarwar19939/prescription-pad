@@ -5,7 +5,7 @@
  * Integrates comprehensive clinical context (vitals, complaints, findings, labs, current meds)
  * and interactive clinical probing questions for personalized decision support.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { Loader2, ShieldAlert, Sparkles, Stethoscope } from 'lucide-react';
 
@@ -50,43 +50,35 @@ export function AICopilotDrawer({
   const pastEncounters = useLiveQuery(
     async () => (await db.encounters.where('patient_id').equals(patient.id).toArray()).filter((e) => e.id !== activeEncounter?.id),
     [patient.id, activeEncounter?.id],
-    [],
   );
-  const labReports = useLiveQuery(() => db.investigation_reports.where('patient_id').equals(patient.id).toArray(), [patient.id], []);
+  const labReports = useLiveQuery(() => db.investigation_reports.where('patient_id').equals(patient.id).toArray(), [patient.id]);
   const currentRxItems = useLiveQuery(
     async () => (activeEncounter ? db.prescription_items.where('encounter_id').equals(activeEncounter.id).toArray() : []),
     [activeEncounter?.id],
-    [],
   );
+  const dexieReady = pastEncounters !== undefined && labReports !== undefined && currentRxItems !== undefined;
   const confirmedDiagnoses = activeEncounter?.diagnosis || [];
+  const primaryDx = confirmedDiagnoses[0] || '';
 
   useEffect(() => {
-    setDoctorAnswers({});
-    setResults(null);
-    setFullPackage(null);
-  }, [activeEncounter?.id]);
-
-  useEffect(() => {
-    if (open && !results && !loading) {
-      const hasComplaints = (activeEncounter?.chief_complaints || []).length > 0;
-      const hasDiagnoses = (activeEncounter?.diagnosis || []).length > 0;
-      if (hasComplaints || hasDiagnoses) {
-        void handleRunAnalysis();
-      }
-    }
-  }, [open, activeEncounter?.id]);
-
-  useEffect(() => {
-    if (open && confirmedDiagnoses.length > 0 && !fullPackage && !packageLoading) {
-      void handleGenerateFullPackage(confirmedDiagnoses[0]);
-    }
-  }, [open, confirmedDiagnoses.length]);
+    const t = setTimeout(() => {
+      setDoctorAnswers({});
+      setResults(null);
+      setFullPackage(null);
+      setAddedMeds(new Set());
+      setError(null);
+    }, 0);
+    return () => clearTimeout(t);
+  }, [activeEncounter?.id, patient.id]);
 
   const handleGenerateFullPackage = async (diag: string) => {
     setPackageLoading(true);
+    setError(null);
     try {
       const pkg = await generateFullPrescription(diag, patient, activeEncounter?.vitals);
       setFullPackage(pkg);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : String(err));
     } finally {
       setPackageLoading(false);
     }
@@ -111,10 +103,10 @@ export function AICopilotDrawer({
       const vitals = (activeEncounter?.vitals || {}) as Record<string, string>;
       const combinedFindings = [activeEncounter?.clinical_findings, activeEncounter?.ai_suggested_notes].filter(Boolean).join('\n');
       const activeDiagnoses = confirmedDiagnoses;
-      const currentMedicines = currentRxItems.map((m) => `${m.brand_name} (${m.generic_name})`);
+      const currentMedicines = (currentRxItems || []).map((m) => `${m.brand_name} ${m.strength} (${m.generic_name}, ${m.schedule}, ${m.duration})`);
       const answers = answersOverride || doctorAnswers;
 
-      const track = await suggestClinicalTrack(patient, pastEncounters, labReports, complaints, vitals, {
+      const track = await suggestClinicalTrack(patient, pastEncounters || [], labReports || [], complaints, vitals, {
         clinicalFindings: combinedFindings,
         activeDiagnoses,
         currentMedicines,
@@ -129,6 +121,31 @@ export function AICopilotDrawer({
       setLoadingAnswers(false);
     }
   };
+
+  const runAnalysisRef = useRef(handleRunAnalysis);
+  const genPackageRef = useRef(handleGenerateFullPackage);
+  useEffect(() => {
+    runAnalysisRef.current = handleRunAnalysis;
+    genPackageRef.current = handleGenerateFullPackage;
+  });
+
+  useEffect(() => {
+    if (open && dexieReady && !results && !loading) {
+      const hasComplaints = (activeEncounter?.chief_complaints || []).length > 0;
+      const hasDiagnoses = (activeEncounter?.diagnosis || []).length > 0;
+      if (hasComplaints || hasDiagnoses) {
+        const t = setTimeout(() => void runAnalysisRef.current(), 0);
+        return () => clearTimeout(t);
+      }
+    }
+  }, [open, dexieReady, activeEncounter?.id, activeEncounter?.chief_complaints, activeEncounter?.diagnosis, results, loading]);
+
+  useEffect(() => {
+    if (open && primaryDx && !fullPackage && !packageLoading) {
+      const t = setTimeout(() => void genPackageRef.current(primaryDx), 0);
+      return () => clearTimeout(t);
+    }
+  }, [open, primaryDx, activeEncounter?.id, fullPackage, packageLoading]);
 
   const handleAnswerChange = (qId: string, answer: string) => {
     setDoctorAnswers((prev) => ({ ...prev, [qId]: answer }));
@@ -159,7 +176,7 @@ export function AICopilotDrawer({
         dosage_form: cleanForm,
         strength: med.strength || 'Standard',
         schedule: med.schedule || profile.defaultSchedule || (profile.isTopical ? 'দিনে ২ বার' : '1+0+1'),
-        meal_timing: profile.hideMealTiming ? undefined : (profile.defaultMealTiming || 'After Meal'),
+        meal_timing: profile.hideMealTiming ? undefined : (med.meal_timing || profile.defaultMealTiming || 'After Meal'),
         duration: med.duration || profile.defaultDuration || '7 Days',
         special_instructions: '',
         route: profile.defaultRoute || '',
@@ -195,7 +212,7 @@ export function AICopilotDrawer({
           dosage_form: cleanForm,
           strength: med.strength || 'Standard',
           schedule: med.schedule || profile.defaultSchedule || (profile.isTopical ? 'দিনে ২ বার' : '1+0+1'),
-          meal_timing: profile.hideMealTiming ? undefined : (profile.defaultMealTiming || 'After Meal'),
+          meal_timing: profile.hideMealTiming ? undefined : (med.meal_timing || profile.defaultMealTiming || 'After Meal'),
           duration: med.duration || profile.defaultDuration || '7 Days',
           special_instructions: '',
           route: profile.defaultRoute || '',

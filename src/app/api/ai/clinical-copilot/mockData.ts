@@ -45,7 +45,7 @@ export function mockFullPrescription(diagnosis: string) {
         { brand_name: 'ORS Saline', generic_name: 'Oral Rehydration Salts', dosage_form: 'Sachet', strength: '1 Sachet / 500ml', schedule: 'SOS', meal_timing: 'Anytime', duration: '5 Days', special_instructions: 'প্রতিবার পাতলা পায়খানার পর ১ গ্লাস (২৫০ মিলি) প্রস্তুত স্যালাইন।' },
         { brand_name: 'Baby Zinc', generic_name: 'Zinc Sulphate', dosage_form: 'Tab', strength: '20 mg', schedule: '1+0+0', meal_timing: 'After Meal', duration: '14 Days', special_instructions: 'ডায়রিয়া ভালো হয়ে গেলেও টানা ১৪ দিন সম্পূর্ণ কোর্স শেষ করুন।' },
         { brand_name: 'Motigut', generic_name: 'Domperidone', dosage_form: 'Tab', strength: '10 mg', schedule: '1+1+1', meal_timing: 'Before Meal', duration: '5 Days', special_instructions: 'খাবারের ১৫ মিনিট পূর্বে বমি ভাব উপশমে।' },
-        { brand_name: 'Enterogermina', generic_name: 'Bacillus clausii spores', dosage_form: 'Syr', strength: '2 billion/5 ml', schedule: '1+0+1', meal_timing: 'Anytime', duration: '5 Days', special_instructions: 'অন্ত্রের স্বাভাবিক ব্যাকটেরিয়া রক্ষায় সরাসরি পান করুন।' },
+        { brand_name: 'Progut', generic_name: 'Probiotic', dosage_form: 'Cap', strength: 'Standard', schedule: '1+0+1', meal_timing: 'Anytime', duration: '5 Days', special_instructions: 'অন্ত্রের স্বাভাবিক ব্যাকটেরিয়া রক্ষায় সেব্য।' },
       ],
       advice: [
         'স্যালাইন বানানোর ১২ ঘণ্টার পর ফেলে দিয়ে নতুন স্যালাইন প্রস্তুত করুন।',
@@ -70,14 +70,13 @@ export function mockFullPrescription(diagnosis: string) {
     };
   }
 
-  // 4. Musculoskeletal / Back Pain / Joint Pain Protocol
-  if (d.includes('back pain') || d.includes('pain') || d.includes('ব্যথা') || d.includes('arthritis') || d.includes('joint')) {
+  // 4. Musculoskeletal Back/Joint Pain ONLY (never broad "pain" — avoids chest pain, PUD, renal, dengue!)
+  if (/\b(back\s*pain|low\s*back|lumbago|joint\s*pain|arthritis|knee\s*pain|osteoarthritis|কোমর ব্যথা|বাতের ব্যথা)\b/i.test(d)) {
     return {
       diagnosis,
       medicines: [
-        { brand_name: 'Napryn', generic_name: 'Naproxen', dosage_form: 'Tab', strength: '500 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'ভরা পেটে প্রচুর পানিসহ সেব্য।' },
-        { brand_name: 'Sergel', generic_name: 'Esomeprazole', dosage_form: 'Cap', strength: '20 mg', schedule: '1+0+1', meal_timing: 'Before Meal', duration: '7 Days', special_instructions: 'ব্যথানাশকের সাথে গ্যাস্ট্রিক সুরক্ষায় খালি পেটে।' },
-        { brand_name: 'Myonil', generic_name: 'Tolperisone Hydrochloride', dosage_form: 'Tab', strength: '50 mg', schedule: '1+1+1', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'মাংসপেশির টান ও খিঁচুনি উপশমে।' },
+        { brand_name: 'Napa', generic_name: 'Paracetamol', dosage_form: 'Tab', strength: '500 mg', schedule: '1+1+1', meal_timing: 'After Meal', duration: '5 Days', special_instructions: 'ভরা পেটে সেব্য (NSAID দেওয়ার আগে PUD/CKD/Dengue/অ্যাজমা যাচাই করুন)।' },
+        { brand_name: 'Myonil', generic_name: 'Eperisone Hydrochloride', dosage_form: 'Tab', strength: '50 mg', schedule: '1+1+1', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'মাংসপেশির টান ও খিঁচুনি উপশমে।' },
       ],
       advice: [
         'ভারী কোনো বস্তু ঝুঁকিয়ে তুলবেন না, হাঁটু ভাঁজ করে তুলুন।',
@@ -92,7 +91,7 @@ export function mockFullPrescription(diagnosis: string) {
     return {
       diagnosis,
       medicines: [
-        { brand_name: 'Lorex 5% Cream', generic_name: 'Permethrin 5% w/w', dosage_form: 'Oint', strength: '5%', schedule: '0+0+1', meal_timing: 'Anytime', duration: '1 Day (Repeat in 7 days)', special_instructions: 'ঘাড় থেকে পায়ের পাতা পর্যন্ত মেখে ৮-১২ ঘণ্টা পর সাবান দিয়ে ধুয়ে ফেলবেন।' },
+        { brand_name: 'Lorex 5% Cream', generic_name: 'Permethrin 5% w/w', dosage_form: 'Cream', strength: '5%', schedule: '0+0+1', meal_timing: 'Anytime', duration: '1 Day (Repeat in 7 days)', special_instructions: 'ঘাড় থেকে পায়ের পাতা পর্যন্ত মেখে ৮-১২ ঘণ্টা পর সাবান দিয়ে ধুয়ে ফেলবেন।' },
         { brand_name: 'Bilastin', generic_name: 'Bilastine', dosage_form: 'Tab', strength: '20 mg', schedule: '0+0+1', meal_timing: 'Before Meal', duration: '10 Days', special_instructions: 'রাতে শোয়ার আগে তীব্র চুলকানি উপশমে।' },
       ],
       advice: [
@@ -108,7 +107,7 @@ export function mockFullPrescription(diagnosis: string) {
       diagnosis,
       medicines: [
         { brand_name: 'Exifin', generic_name: 'Terbinafine', dosage_form: 'Tab', strength: '250 mg', schedule: '1+0+0', meal_timing: 'After Meal', duration: '14-21 Days', special_instructions: 'প্রতিদিন দুপুরে খাবারের পর ১টি।' },
-        { brand_name: 'Lulizol Cream', generic_name: 'Luliconazole 1% Cream', dosage_form: 'Oint', strength: '1%', schedule: '0+0+1', meal_timing: 'Anytime', duration: '14-21 Days', special_instructions: 'ক্ষতস্থানের অন্তত ১ ইঞ্চি বাইরে পর্যন্ত হালকা মেখে দিন।' },
+        { brand_name: 'Lulizol Cream', generic_name: 'Luliconazole 1% Cream', dosage_form: 'Cream', strength: '1%', schedule: '0+0+1', meal_timing: 'Anytime', duration: '14-21 Days', special_instructions: 'ক্ষতস্থানের অন্তত ১ ইঞ্চি বাইরে পর্যন্ত হালকা মেখে দিন।' },
         { brand_name: 'Alatrol', generic_name: 'Cetirizine', dosage_form: 'Tab', strength: '10 mg', schedule: '0+0+1', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'রাতে শোয়ার আগে চুলকানি কমাতে।' },
       ],
       advice: [

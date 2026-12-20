@@ -1,5 +1,5 @@
 import { redirect } from 'next/navigation';
 
-export default function SignupRedirectPage() {
-  redirect('/login?mode=signup');
+export default function SignupPage() {
+  redirect('/login');
 }

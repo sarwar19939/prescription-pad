@@ -39,20 +39,45 @@ const NAV_ITEMS = [
 ] as const;
 
 /** Most recently registered patient for this tenant (null → no patient). */
-function useConsultationHref() {
-  const tenantId = getCurrentTenantId();
+function useConsultationHref(tenantId: string | null) {
   const lastPatient = useLiveQuery(
-    async () =>
-      (
+    async () => {
+      if (!tenantId) return undefined;
+      return (
         await db.patients
           .where('tenant_id')
           .equals(tenantId)
           .sortBy('created_at')
-      ).at(-1),
+      ).at(-1);
+    },
     [tenantId],
     undefined,
   );
   return lastPatient ? `/consultation/${lastPatient.id}` : null;
+}
+
+function useClientAuth() {
+  const [state, setState] = useState<{
+    mounted: boolean;
+    session: ReturnType<typeof getCachedSession>;
+    tenantId: string | null;
+  }>({ mounted: false, session: null, tenantId: null });
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      const session = getCachedSession();
+      const tenantId = session?.tenantId || getCurrentTenantId();
+      // Defer client-only storage read until after hydration to prevent React #418.
+      setState({
+        mounted: true,
+        session,
+        tenantId: session?.tenantId ? tenantId : null,
+      });
+    }, 0);
+    return () => clearTimeout(t);
+  }, []);
+
+  return state;
 }
 
 interface NavItemProps {
@@ -102,18 +127,20 @@ const isActiveHref = (href: string, pathname: string) =>
 export function DashboardSidebar() {
   const pathname = usePathname();
   const router = useRouter();
-  const consultHref = useConsultationHref();
-  const tenantId = getCurrentTenantId();
-  const tenant = useLiveQuery(() => db.tenants.get(tenantId), [tenantId]);
-  const session = getCachedSession();
+  const { mounted, session, tenantId } = useClientAuth();
+  const consultHref = useConsultationHref(tenantId);
+  const tenant = useLiveQuery(
+    () => (tenantId ? db.tenants.get(tenantId) : undefined),
+    [tenantId],
+  );
 
   const handleLogout = async () => {
     await logoutDoctor();
     router.push('/login');
   };
 
-  const doctorDisplayName = tenant?.doctor_name || session?.doctorName || 'চিকিৎসক';
-  const clinicDisplayName = tenant?.clinic_name || session?.clinicName || 'চেম্বার';
+  const doctorDisplayName = mounted ? (tenant?.doctor_name || session?.doctorName || 'চিকিৎসক') : 'চিকিৎসক';
+  const clinicDisplayName = mounted ? (tenant?.clinic_name || session?.clinicName || 'চেম্বার') : 'চেম্বার';
 
   return (
     <aside className="hidden md:flex w-64 shrink-0 flex-col justify-between border-r border-slate-200/80 bg-white p-5">
@@ -158,9 +185,10 @@ export function DashboardSidebar() {
             type="button"
             onClick={handleLogout}
             title="Switch Doctor / Sign Out"
+            aria-label="Sign out"
             className="rounded-lg p-2 text-slate-400 hover:bg-slate-200 hover:text-slate-700 transition-colors focus:ring-2 focus:ring-teal-500/30"
           >
-            <LogOut className="h-4.5 w-4.5" />
+            <LogOut className="h-4.5 w-4.5" aria-hidden />
           </button>
         </div>
       </div>
@@ -169,18 +197,20 @@ export function DashboardSidebar() {
 }
 
 export function DashboardHeader() {
-  const tenantId = getCurrentTenantId();
+  const { mounted, session, tenantId } = useClientAuth();
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const pathname = usePathname();
-  const consultHref = useConsultationHref();
-  const tenant = useLiveQuery(() => db.tenants.get(tenantId), [tenantId]);
-  const session = getCachedSession();
+  const consultHref = useConsultationHref(tenantId);
+  const tenant = useLiveQuery(
+    () => (tenantId ? db.tenants.get(tenantId) : undefined),
+    [tenantId],
+  );
   const router = useRouter();
   const initializedRef = useRef(false);
 
   useEffect(() => {
-    const currentSession = getCachedSession();
-    if (!currentSession || !currentSession.tenantId) {
+    if (!mounted) return;
+    if (!session || !tenantId) {
       router.replace('/login');
       return;
     }
@@ -189,15 +219,15 @@ export function DashboardHeader() {
       void ensureMedexSeeded(tenantId);
       void seedInitialData();
     }
-  }, [tenantId, router]);
+  }, [mounted, session, tenantId, router]);
 
   const handleLogout = async () => {
     await logoutDoctor();
     router.push('/login');
   };
 
-  const doctorDisplayName = tenant?.doctor_name || session?.doctorName || 'চিকিৎসক';
-  const clinicDisplayName = tenant?.clinic_name || session?.clinicName || 'চেম্বার';
+  const doctorDisplayName = mounted ? (tenant?.doctor_name || session?.doctorName || 'চিকিৎসক') : 'চিকিৎসক';
+  const clinicDisplayName = mounted ? (tenant?.clinic_name || session?.clinicName || 'চেম্বার') : 'চেম্বার';
 
   return (
     <>
@@ -245,13 +275,21 @@ export function DashboardHeader() {
                 <button
                   type="button"
                   onClick={() => setMobileMenuOpen(false)}
+                  aria-label="Close mobile menu"
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
                 >
-                  <X className="h-5 w-5" />
+                  <X className="h-5 w-5" aria-hidden />
                 </button>
               </div>
 
-              <nav className="flex flex-col gap-1" onClick={() => setMobileMenuOpen(false)}>
+              <nav
+                className="flex flex-col gap-1"
+                onClick={(e) => {
+                  if ((e.target as HTMLElement).closest('a')) {
+                    setMobileMenuOpen(false);
+                  }
+                }}
+              >
                 {NAV_ITEMS.map((item) => (
                   <NavItem
                     key={item.label}
@@ -274,9 +312,10 @@ export function DashboardHeader() {
                 <button
                   type="button"
                   onClick={handleLogout}
+                  aria-label="Sign out"
                   className="rounded-lg p-1.5 text-slate-400 hover:bg-slate-200 hover:text-slate-700"
                 >
-                  <LogOut className="h-4 w-4" />
+                  <LogOut className="h-4 w-4" aria-hidden />
                 </button>
               </div>
             </div>

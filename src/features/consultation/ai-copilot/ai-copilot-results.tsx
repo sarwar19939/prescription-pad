@@ -181,16 +181,7 @@ export function AICopilotResults({
         </div>
       )}
 
-      {/* 5. Full Prescription Package if Generated */}
-      {fullPackage && onApplyFullPackage && (
-        <AIFullPrescriptionCard
-          pkg={fullPackage}
-          patient={patient}
-          onApply={onApplyFullPackage}
-        />
-      )}
-
-      {/* 6. Suggested Medications with Doctor Permission Checkboxes */}
+      {/* 5. Suggested Medications with Doctor Permission Checkboxes */}
       <SuggestedMedsSection
         medications={results.suggested_medications || []}
         addedMeds={addedMeds}

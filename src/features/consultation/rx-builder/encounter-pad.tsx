@@ -8,7 +8,7 @@
  */
 import { useEffect, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { CheckCircle2, FileText, Loader2, Printer, Save, Sparkles } from 'lucide-react';
+import { CheckCircle2, FileText, Loader2, Printer, Save } from 'lucide-react';
 
 import { db } from '@/db/localDb';
 import { cn } from '@/lib/utils';
@@ -22,24 +22,17 @@ import { ScribeStatusBanner } from './scribe-status-banner';
 import { PrintableRx } from '@/components/prescription/PrintableRx';
 import { RxWatermark } from '@/components/prescription/RxWatermark';
 import { getDesktopColumnGridClass, getPadTheme } from '@/lib/prescriptionTheme';
-import type { Patient } from '@/types/schema';
+import type { Patient, Tenant } from '@/types/schema';
 import { Button } from '@/components/ui/button';
 
 export function EncounterPad({ patient }: { patient: Patient }) {
-  const [readyEncounterId, setReadyEncounterId] = useState<string | null>(null);
   const [finalized, setFinalized] = useState(false);
   const [mobileTab, setMobileTab] = useState<'sidebar' | 'rx' | 'all'>('rx');
 
   // Guarantees an active draft encounter for today (idempotent).
   useEffect(() => {
-    let cancelled = false;
-    void ensureTodayEncounter(patient).then((e) => {
-      if (!cancelled) setReadyEncounterId(e.id);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [patient.id]);
+    void ensureTodayEncounter(patient);
+  }, [patient]);
 
   const encounter = useLiveQuery(
     () => findTodayEncounter(patient.id),
@@ -60,9 +53,15 @@ export function EncounterPad({ patient }: { patient: Patient }) {
   );
 
   const reports = useLiveQuery(
-    async () =>
-      db.investigation_reports.where('patient_id').equals(patient.id).toArray(),
-    [patient.id],
+    async () => {
+      if (!encounter) return [];
+      const rows = await db.investigation_reports
+        .where('encounter_id')
+        .equals(encounter.id)
+        .toArray();
+      return rows.filter((r) => r.tenant_id === patient.tenant_id && r.patient_id === patient.id);
+    },
+    [encounter?.id, patient.id, patient.tenant_id],
     [],
   );
 
@@ -147,8 +146,9 @@ export function EncounterPad({ patient }: { patient: Patient }) {
                 onChange={(e) => {
                   if (tenant) {
                     void db.tenants.update(tenant.id, {
-                      pad_font_size: e.target.value as any,
+                      pad_font_size: e.target.value as Tenant['pad_font_size'],
                       updated_at: new Date().toISOString(),
+                      sync_status: 'pending',
                     });
                   }
                 }}
@@ -184,7 +184,7 @@ export function EncounterPad({ patient }: { patient: Patient }) {
       <ScribeStatusBanner encounterId={encounter.id} />
 
       {/* Unified Digital Prescription Pad Sheet (A4 Style Canvas) */}
-      <div className="relative overflow-hidden rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-7 shadow-sm max-w-5xl mx-auto w-full space-y-4 sm:space-y-6 print:hidden">
+      <div className="relative rounded-2xl border border-slate-200/90 bg-white p-3 sm:p-7 shadow-sm max-w-5xl mx-auto w-full space-y-4 sm:space-y-6 print:hidden">
         {/* On-screen Watermark (জলছাপ) Layers */}
         {tenant && (
           <>
@@ -243,7 +243,7 @@ export function EncounterPad({ patient }: { patient: Patient }) {
           {/* Left Column: Clinical Assessment (C/C, O/E, Vitals, History, Dx, Ix) */}
           <div
             className={cn(
-              'relative lg:border-r lg:border-dashed lg:pr-5 overflow-hidden',
+              'relative lg:border-r lg:border-dashed lg:pr-5',
               getPadTheme(tenant?.pad_layout_style).dividerClass,
               mobileTab === 'rx' ? 'hidden lg:block' : 'block'
             )}
@@ -259,7 +259,7 @@ export function EncounterPad({ patient }: { patient: Patient }) {
           {/* Right Column: ℞ Prescription Canvas, Medicines, Advice, Follow-up */}
           <div
             className={cn(
-              'relative lg:pl-2 flex flex-col justify-between min-h-[500px] lg:min-h-[720px] overflow-hidden',
+              'relative lg:pl-2 flex flex-col justify-between min-h-[500px] lg:min-h-[720px]',
               mobileTab === 'sidebar' ? 'hidden lg:flex' : 'flex'
             )}
           >

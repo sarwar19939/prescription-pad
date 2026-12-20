@@ -5,7 +5,7 @@
  * and automatically saves them to the local MedicineCatalog for future autocomplete.
  */
 import { useEffect, useState } from 'react';
-import { BookmarkCheck, Check, Pill, Plus, Sparkles, Syringe, X } from 'lucide-react';
+import { BookmarkCheck, Check, Pill, Plus, Syringe } from 'lucide-react';
 import { db } from '@/db/localDb';
 import { generateUUID } from '@/lib/uuid';
 import { cleanBrandName } from '@/lib/prescriptionFormatters';
@@ -25,6 +25,7 @@ const DOSAGE_FORMS: DosageForm[] = [
   'Cap',
   'Syr',
   'Susp',
+  'Solution',
   'Cream',
   'Oint',
   'Gel',
@@ -78,7 +79,8 @@ export function AddCustomMedicineDialog({
 
   // Auto-detect dosage form, clean brand, and profile presets when initialBrand is provided
   useEffect(() => {
-    if (initialBrand) {
+    if (!initialBrand) return;
+    const t = setTimeout(() => {
       const lower = initialBrand.toLowerCase();
       let detectedForm: DosageForm = 'Tab';
       if (lower.includes('cream') || lower.includes('ক্রিম')) detectedForm = 'Cream';
@@ -111,7 +113,8 @@ export function AddCustomMedicineDialog({
       setMealTiming(prof.defaultMealTiming);
       setDuration(prof.defaultDuration);
       setRoute(prof.defaultRoute);
-    }
+    }, 0);
+    return () => clearTimeout(t);
   }, [initialBrand]);
 
   const handleFormChange = (newForm: DosageForm) => {
@@ -134,10 +137,10 @@ export function AddCustomMedicineDialog({
       const finalBrand = brandName.trim();
       const finalGeneric = genericName.trim();
       const finalStrength = strength.trim();
-      const cleanDuration = duration.split('(')[1]?.replace(')', '') || duration;
+      const cleanDuration = duration.match(/\(([^)]+)\)/)?.[1] || duration;
 
       // 1. Add to active prescription_items
-      const isNonOral = profile.hideMealTiming || (category !== 'oral_solid' && category !== 'syrup');
+      const hideMeal = profile.hideMealTiming;
       const rxRow: PrescriptionItem = {
         id: generateUUID(),
         tenant_id: patient.tenant_id,
@@ -147,8 +150,8 @@ export function AddCustomMedicineDialog({
         generic_name: finalGeneric,
         dosage_form: dosageForm,
         strength: finalStrength,
-        schedule: schedule.trim() || (isNonOral ? profile.defaultSchedule : '1+0+1'),
-        meal_timing: isNonOral ? undefined : mealTiming,
+        schedule: schedule.trim() || (hideMeal ? profile.defaultSchedule : '1+0+1'),
+        meal_timing: hideMeal ? undefined : mealTiming,
         duration: cleanDuration.trim() || '7 Days',
         special_instructions: instructions.trim(),
         route: route.trim() || profile.defaultRoute,
@@ -167,6 +170,7 @@ export function AddCustomMedicineDialog({
 
         const match = existing.find(
           (m) =>
+            m.tenant_id === patient.tenant_id &&
             m.dosage_form === dosageForm &&
             m.strength.toLowerCase() === finalStrength.toLowerCase()
         );
@@ -356,11 +360,11 @@ export function AddCustomMedicineDialog({
 
             <div>
               <label className="font-bold text-slate-700 block mb-1">
-                {profile.hideMealTiming || (category !== 'oral_solid' && category !== 'syrup')
+                {profile.hideMealTiming
                   ? 'প্রয়োগের রুট (Route):'
                   : 'খাবার সময় (Meal Timing):'}
               </label>
-              {profile.hideMealTiming || (category !== 'oral_solid' && category !== 'syrup') ? (
+              {profile.hideMealTiming ? (
                 <div className="w-full h-8 px-2.5 rounded-lg border border-teal-200 bg-teal-50/70 text-xs font-semibold text-teal-900 flex items-center">
                   {route || profile.defaultRoute || 'বাহ্যিক (ত্বকে)'}
                 </div>
@@ -396,7 +400,7 @@ export function AddCustomMedicineDialog({
                 <button
                   key={dur}
                   type="button"
-                  onClick={() => setDuration(dur.split('(')[1]?.replace(')', '') || dur)}
+                  onClick={() => setDuration(dur.match(/\(([^)]+)\)/)?.[1] || dur)}
                   className="px-1.5 py-0.5 rounded text-[10px] bg-slate-100 hover:bg-teal-50 text-slate-600 border border-slate-200"
                 >
                   {dur.split(' ')[0]}

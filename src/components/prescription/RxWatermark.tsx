@@ -18,11 +18,21 @@ interface RxWatermarkProps {
   isColumnScope?: boolean;
 }
 
+function isSafeImageSrc(src?: string | null): src is string {
+  if (!src) return false;
+  const trimmed = src.trim();
+  return (
+    trimmed.startsWith('data:image/') ||
+    trimmed.startsWith('https://') ||
+    trimmed.startsWith('http://localhost') ||
+    trimmed.startsWith('/')
+  );
+}
+
 export function RxWatermark({
   tenant,
   theme,
   targetPlacement,
-  isColumnScope = false,
 }: RxWatermarkProps) {
   if (!tenant.watermark_enabled) return null;
 
@@ -55,8 +65,9 @@ export function RxWatermark({
     wrapperClasses = 'absolute inset-0 flex items-center justify-center';
   }
 
-  const isCustomImage = tenant.watermark_type === 'custom_image' && tenant.watermark_image_url;
-  const isLogo = tenant.watermark_type === 'logo' && logoUrl;
+  const isCustomImage =
+    tenant.watermark_type === 'custom_image' && isSafeImageSrc(tenant.watermark_image_url);
+  const isLogo = tenant.watermark_type === 'logo' && isSafeImageSrc(logoUrl);
 
   return (
     <div

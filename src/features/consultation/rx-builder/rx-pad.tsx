@@ -7,7 +7,7 @@
  */
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { Loader2, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { Loader2, Plus } from 'lucide-react';
 
 import { db } from '@/db/localDb';
 import { generateUUID } from '@/lib/uuid';
@@ -82,8 +82,8 @@ export function RxPad({ patient, encounterId }: { patient: Patient; encounterId:
       ? smart.schedule
       : (guide?.standardSchedule || profile.defaultSchedule || '1+0+1');
 
-    // Never attach meal timing to topicals, suppositories, drops, inhalers, or injections
-    const initialMealTiming = profile.hideMealTiming || isNonOral
+    // Never attach meal timing where the category hides it (preserves Insulin 'Before Meal')
+    const initialMealTiming = profile.hideMealTiming
       ? undefined
       : (smart.hasAdjustment && smart.meal_timing ? smart.meal_timing : (guide?.standardMealTiming || profile.defaultMealTiming || 'After Meal'));
 

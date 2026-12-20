@@ -55,12 +55,28 @@ export function buildDraftEncounter(patient: Patient): Encounter {
   };
 }
 
+const pendingDrafts = new Map<string, Promise<Encounter>>();
+
 export async function ensureTodayEncounter(patient: Patient): Promise<Encounter> {
-  const existing = await findTodayEncounter(patient.id);
-  if (existing) return existing;
-  const draft = buildDraftEncounter(patient);
-  await db.encounters.put(draft);
-  return draft;
+  const inflight = pendingDrafts.get(patient.id);
+  if (inflight) return inflight;
+
+  const task = (async () => {
+    const existing = await findTodayEncounter(patient.id);
+    if (existing) return existing;
+    const draft = buildDraftEncounter(patient);
+    await db.encounters.put(draft);
+    return draft;
+  })();
+
+  pendingDrafts.set(patient.id, task);
+  try {
+    return await task;
+  } finally {
+    if (pendingDrafts.get(patient.id) === task) {
+      pendingDrafts.delete(patient.id);
+    }
+  }
 }
 
 export interface CopyRxResult {
@@ -79,7 +95,7 @@ export async function copyRxToToday(
   sourceEncounterId: string,
 ): Promise<CopyRxResult | null> {
   const source = await db.encounters.get(sourceEncounterId);
-  if (!source || source.patient_id !== patient.id) return null;
+  if (!source || source.patient_id !== patient.id || source.tenant_id !== patient.tenant_id) return null;
 
   const todayEncounter = await ensureTodayEncounter(patient);
   const sourceItems = await db.prescription_items

@@ -55,6 +55,9 @@ export function ClinicalPhotoDialog({ encounter, patient }: ClinicalPhotoDialogP
   const handleAnalyze = async () => {
     if (!imagePreview) return;
     setAnalyzing(true);
+    setResult(null);
+    setPrimaryDiagnosis('');
+    setDifferentialDiagnoses([]);
     try {
       const res = await analyzeClinicalPhoto(imagePreview, clinicalNotes, {
         age: patient.age,
@@ -62,8 +65,8 @@ export function ClinicalPhotoDialog({ encounter, patient }: ClinicalPhotoDialogP
         fileName: imageFileName,
       });
       setResult(res);
-      setPrimaryDiagnosis(res.primary_diagnosis);
-      setDifferentialDiagnoses(res.differential_diagnoses.filter((d) => d !== res.primary_diagnosis));
+      setPrimaryDiagnosis(res.primary_diagnosis || '');
+      setDifferentialDiagnoses((res.differential_diagnoses || []).filter((d) => d !== res.primary_diagnosis));
     } catch (err) {
       alert(`AI Image Analysis Error: ${err instanceof Error ? err.message : String(err)}`);
     } finally {
@@ -82,23 +85,26 @@ export function ClinicalPhotoDialog({ encounter, patient }: ClinicalPhotoDialogP
 
   const handleApplyToRx = async () => {
     if (!result || !primaryDiagnosis) return;
+    if (['error_fallback', 'network_fallback', 'offline_fallback'].includes(result.ai_provider || '')) {
+      alert('AI বিশ্লেষণ সম্পন্ন না হওয়ায় এটি প্রেসক্রিপশনে যোগ করা যাবে না।');
+      return;
+    }
+    const freshEnc = (await db.encounters.get(encounter.id)) || encounter;
     const ts = new Date().toISOString();
 
-    const currentDiags = encounter.diagnosis || [];
-    // Strictly add ONLY the primary diagnosis chosen by the doctor
+    const currentDiags = freshEnc.diagnosis || [];
     const updatedDiags = currentDiags.includes(primaryDiagnosis)
       ? currentDiags
       : [...currentDiags, primaryDiagnosis];
 
-    // Save morphological findings into AI background notes (not manual doctor O/E)
     const findingsNote = result.observed_features?.length
       ? `AI Findings (${primaryDiagnosis}): ${result.observed_features.join(', ')}`
       : '';
-    const cleanFindings = stripAiGeneratedFindings(encounter.clinical_findings);
-    const existingAiNotes = encounter.ai_suggested_notes || '';
+    const cleanFindings = stripAiGeneratedFindings(freshEnc.clinical_findings);
+    const existingAiNotes = freshEnc.ai_suggested_notes || '';
     const updatedAiNotes = [existingAiNotes, findingsNote].filter(Boolean).join('\n');
 
-    const existingAdvice = encounter.advice || [];
+    const existingAdvice = freshEnc.advice || [];
     const newAdvice = result.suggested_treatment?.advice || [];
     const mergedAdvice = Array.from(new Set([...existingAdvice, ...newAdvice]));
 
@@ -116,12 +122,27 @@ export function ClinicalPhotoDialog({ encounter, patient }: ClinicalPhotoDialogP
       setOpen(false);
       setApplied(false);
       setImagePreview(null);
+      setImageFileName('');
+      setClinicalNotes('');
+      setPrimaryDiagnosis('');
+      setDifferentialDiagnoses([]);
       setResult(null);
-    }, 1500);
+    }, 1000);
   };
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(next) => {
+      setOpen(next);
+      if (!next) {
+        setImagePreview(null);
+        setImageFileName('');
+        setClinicalNotes('');
+        setPrimaryDiagnosis('');
+        setDifferentialDiagnoses([]);
+        setResult(null);
+        setApplied(false);
+      }
+    }}>
       <DialogTrigger asChild>
         <button
           type="button"

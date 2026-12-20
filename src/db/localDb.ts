@@ -48,8 +48,8 @@ export class ClinicLocalDB extends Dexie {
 
   constructor(dbName: string = LOCAL_DB_NAME) {
     super(dbName);
-    this.version(1).stores(SCHEMA_V1 as any);
-    this.version(2).stores(SCHEMA_V2 as any);
+    this.version(1).stores(SCHEMA_V1 as Record<string, string>);
+    this.version(2).stores(SCHEMA_V2 as Record<string, string>);
     this.version(3).stores(SCHEMA_V3);
   }
 }

@@ -37,7 +37,7 @@ export const EYE_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'মক্সিফ্লক্সাসিন বা টোব্রামাইসিন ড্রপ ও চোখ জীবাণুমুক্ত রাখার নিয়ম।',
     medicines: [
       {
-        brand_name: 'Moxiflox Eye Drops',
+        brand_name: 'Eyemox',
         generic_name: 'Moxifloxacin 0.5% Eye Drops',
         adult: { dosage_form: 'Drop', strength: '0.5%', schedule: '1 drop TDS', meal_timing: 'Anytime', duration: '7 Days', special_instructions: 'আক্রান্ত চোখে ১ ফোঁটা করে দিনে ৩ বার।' },
         pediatric: { dosage_form: 'Drop', strength: '0.5%', schedule: '1 drop TDS', meal_timing: 'Anytime', duration: '7 Days', special_instructions: 'দিনে ৩ বার ১ ফোঁটা।' },
@@ -144,7 +144,7 @@ export const EYE_PROTOCOLS: DiseaseProtocolTemplate[] = [
     descriptionBn: 'ইনফেকশন প্রতিরোধে মক্সিফ্লক্সাসিন ড্রপ ও চোখ রগড়ানো নিষেধ।',
     medicines: [
       {
-        brand_name: 'Moxiflox',
+        brand_name: 'Eyemox',
         generic_name: 'Moxifloxacin Eye Drops',
         adult: { dosage_form: 'Drop', strength: '0.5%', schedule: '1 drop TDS', meal_timing: 'Anytime', duration: '5 Days', special_instructions: 'চোখে ১ ফোঁটা দিনে ৩ বার।' },
       },

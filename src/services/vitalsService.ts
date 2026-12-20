@@ -20,7 +20,9 @@ export interface VitalAnalysis {
 
 function parseNum(val?: string | number): number | null {
   if (val === undefined || val === null) return null;
-  const match = String(val).match(/[-+]?[0-9]*\.?[0-9]+/);
+  const bn = '০১২৩৪৫৬৭৮৯';
+  const normalized = String(val).replace(/[০-৯]/g, (d) => String(bn.indexOf(d)));
+  const match = normalized.match(/[-+]?[0-9]*\.?[0-9]+/);
   return match ? parseFloat(match[0]) : null;
 }
 
@@ -33,16 +35,17 @@ export function parseBP(bpStr?: string): { sbp: number | null; dbp: number | nul
   };
 }
 
-export function analyzeVitals(vitals?: Partial<Vitals> | null): VitalAnalysis {
+export function analyzeVitals(vitals?: Partial<Vitals> | null, ageYears?: number): VitalAnalysis {
   if (!vitals) {
     return { status: 'normal', alerts: [], aiSummary: null };
   }
 
   const alerts: VitalAlert[] = [];
+  const isChild = typeof ageYears === 'number' && ageYears < 12;
 
-  // 1. Blood Pressure Check
+  // 1. Blood Pressure Check (skip adult cutoffs for young children)
   const { sbp, dbp } = parseBP(vitals.bp);
-  if (sbp !== null && dbp !== null) {
+  if (!isChild && sbp !== null && dbp !== null) {
     if (sbp >= 180 || dbp >= 120) {
       alerts.push({
         field: 'bp',
@@ -74,17 +77,18 @@ export function analyzeVitals(vitals?: Partial<Vitals> | null): VitalAnalysis {
     }
   }
 
-  // 2. Pulse / Heart Rate
+  // 2. Pulse / Heart Rate (age-aware upper threshold for children)
   const pulse = parseNum(vitals.pulse);
   if (pulse !== null) {
-    if (pulse > 100) {
+    const highPulse = isChild ? (ageYears < 2 ? 160 : 130) : 100;
+    if (pulse > highPulse) {
       alerts.push({
         field: 'pulse',
-        severity: pulse > 120 ? 'rose' : 'amber',
+        severity: pulse > highPulse + 20 ? 'rose' : 'amber',
         badge: `Tachycardia (${pulse} bpm)`,
         detail: 'Elevated heart rate. Check for fever, anxiety, anemia, or arrhythmia.',
       });
-    } else if (pulse < 55) {
+    } else if (!isChild && pulse < 55) {
       alerts.push({
         field: 'pulse',
         severity: pulse < 45 ? 'rose' : 'amber',
@@ -138,25 +142,29 @@ export function analyzeVitals(vitals?: Partial<Vitals> | null): VitalAnalysis {
     }
   }
 
-  // 5. Blood Sugar (FBS / RBS in mmol/L)
-  const fbs = parseNum(vitals.fbs);
+  // 5. Blood Sugar (FBS / RBS — auto-detect mmol/L vs mg/dL)
+  const rawFbs = vitals.fbs || '';
+  const fbs = parseNum(rawFbs);
   if (fbs !== null) {
-    if (fbs < 3.9) {
-      alerts.push({ field: 'fbs', severity: 'rose', badge: `Hypoglycemia (FBS ${fbs})`, detail: 'Low fasting blood glucose.' });
-    } else if (fbs >= 11.1) {
-      alerts.push({ field: 'fbs', severity: 'rose', badge: `Severe High FBS (${fbs} mmol/L)`, detail: 'Markedly elevated fasting blood glucose.' });
-    } else if (fbs >= 7.0) {
-      alerts.push({ field: 'fbs', severity: 'amber', badge: `High FBS (${fbs} mmol/L)`, detail: 'Elevated fasting blood glucose (diabetic range).' });
+    const fbsMmol = /mg/i.test(rawFbs) || fbs > 40 ? Math.round((fbs / 18) * 10) / 10 : fbs;
+    if (fbsMmol < 3.9) {
+      alerts.push({ field: 'fbs', severity: 'rose', badge: `Hypoglycemia (FBS ${fbsMmol} mmol/L)`, detail: 'Low fasting blood glucose.' });
+    } else if (fbsMmol >= 11.1) {
+      alerts.push({ field: 'fbs', severity: 'rose', badge: `Severe High FBS (${fbsMmol} mmol/L)`, detail: 'Markedly elevated fasting blood glucose.' });
+    } else if (fbsMmol >= 7.0) {
+      alerts.push({ field: 'fbs', severity: 'amber', badge: `High FBS (${fbsMmol} mmol/L)`, detail: 'Elevated fasting blood glucose (diabetic range).' });
     }
   }
-  const rbs = parseNum(vitals.rbs);
+  const rawRbs = vitals.rbs || '';
+  const rbs = parseNum(rawRbs);
   if (rbs !== null) {
-    if (rbs < 3.9) {
-      alerts.push({ field: 'rbs', severity: 'rose', badge: `Hypoglycemia (RBS ${rbs})`, detail: 'Low random blood glucose.' });
-    } else if (rbs >= 15.0) {
-      alerts.push({ field: 'rbs', severity: 'rose', badge: `Severe High RBS (${rbs} mmol/L)`, detail: 'Markedly elevated random blood glucose.' });
-    } else if (rbs >= 11.1) {
-      alerts.push({ field: 'rbs', severity: 'amber', badge: `High RBS (${rbs} mmol/L)`, detail: 'Elevated random blood glucose.' });
+    const rbsMmol = /mg/i.test(rawRbs) || rbs > 40 ? Math.round((rbs / 18) * 10) / 10 : rbs;
+    if (rbsMmol < 3.9) {
+      alerts.push({ field: 'rbs', severity: 'rose', badge: `Hypoglycemia (RBS ${rbsMmol} mmol/L)`, detail: 'Low random blood glucose.' });
+    } else if (rbsMmol >= 15.0) {
+      alerts.push({ field: 'rbs', severity: 'rose', badge: `Severe High RBS (${rbsMmol} mmol/L)`, detail: 'Markedly elevated random blood glucose.' });
+    } else if (rbsMmol >= 11.1) {
+      alerts.push({ field: 'rbs', severity: 'amber', badge: `High RBS (${rbsMmol} mmol/L)`, detail: 'Elevated random blood glucose.' });
     }
   }
 

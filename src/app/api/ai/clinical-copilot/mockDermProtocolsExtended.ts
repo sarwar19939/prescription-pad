@@ -48,7 +48,7 @@ export function getTineaVersicolorProtocol() {
     recommended_workup: ['10% KOH skin scraping showing "spaghetti and meatballs" appearance'],
     suggested_treatment: {
       medicines: [
-        { brand_name: 'Selsun Blue Shampoo', generic_name: 'Selenium Sulfide 2.5%', dosage_form: 'Syr', strength: '2.5%', schedule: 'সপ্তাহে ৩ দিন', meal_timing: 'Anytime', duration: '4 Weeks', special_instructions: 'গোসলের সময় আক্রান্ত স্থানে লাগিয়ে ১০ মিনিট রেখে ধুয়ে ফেলবেন।' },
+        { brand_name: 'Select Plus Shampoo', generic_name: 'Selenium Sulfide 2.5% (Topical Shampoo)', dosage_form: 'Lotion', strength: '2.5%', schedule: 'সপ্তাহে ৩ দিন', meal_timing: 'Anytime', duration: '4 Weeks', special_instructions: 'গোসলের সময় আক্রান্ত ত্বকে লাগিয়ে ১০ মিনিট রেখে ধুয়ে ফেলবেন (খাওয়ার জন্য নয়)।' },
         { brand_name: 'Fungicon', generic_name: 'Fluconazole', dosage_form: 'Cap', strength: '150 mg', schedule: 'সপ্তাহে ১টি', meal_timing: 'After Meal', duration: '4 Weeks', special_instructions: 'প্রতি সপ্তাহে নির্দিষ্ট দিনে খাবারের পর ১টি।' },
       ],
       advice: [
@@ -75,7 +75,7 @@ export function getImpetigoProtocol() {
     recommended_workup: ['Bacterial swab culture & sensitivity if recurrent'],
     suggested_treatment: {
       medicines: [
-        { brand_name: 'Bactroban Ointment', generic_name: 'Mupirocin 2%', dosage_form: 'Oint', strength: '2%', schedule: '1+1+1', meal_timing: 'Anytime', duration: '7-10 Days', special_instructions: 'ক্ষতের সোনালী রঙের খোসা কুসুম গরম পানি দিয়ে আলতো তুলে মলম লাগান।' },
+        { brand_name: 'Bactrocin Ointment', generic_name: 'Mupirocin 2%', dosage_form: 'Oint', strength: '2%', schedule: '1+1+1', meal_timing: 'Anytime', duration: '7-10 Days', special_instructions: 'ক্ষতের সোনালী রঙের খোসা কুসুম গরম পানি দিয়ে আলতো তুলে মলম লাগান।' },
         { brand_name: 'Cef-3', generic_name: 'Cefixime', dosage_form: 'Cap', strength: '200 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '7 Days', special_instructions: 'ক্ষত ছড়িয়ে পড়লে মুখে খাওয়ার অ্যান্টিবায়োটিক।' },
       ],
       advice: [
@@ -102,8 +102,8 @@ export function getMelasmaProtocol() {
     recommended_workup: ['Wood’s lamp to determine epidermal vs dermal depth'],
     suggested_treatment: {
       medicines: [
-        { brand_name: 'Sunfree Gel', generic_name: 'Broad Spectrum Sunscreen SPF 50+', dosage_form: 'Lot', strength: 'SPF 50+', schedule: '1+0+0', meal_timing: 'Anytime', duration: 'Daily', special_instructions: 'প্রতিদিন সকাল ও দুপুরে রোদে যাওয়ার আগে পর্যাপ্ত লাগান।' },
-        { brand_name: 'Skinlite Cream', generic_name: 'Hydroquinone 2% + Tretinoin 0.025%', dosage_form: 'Oint', strength: 'Combined', schedule: '0+0+1', meal_timing: 'Anytime', duration: '6-8 Weeks', special_instructions: 'রাতে ঘুমানোর পূর্বে শুধু কালো দাগের অংশে হালকা লাগাবেন।' },
+        { brand_name: 'Sunscreen SPF 50+', generic_name: 'Broad Spectrum Sunscreen SPF 50+', dosage_form: 'Lotion', strength: 'SPF 50+', schedule: '1+0+0', meal_timing: 'Anytime', duration: 'Daily', special_instructions: 'প্রতিদিন সকাল ও দুপুরে রোদে যাওয়ার আগে পর্যাপ্ত লাগান।' },
+        { brand_name: 'Triple Combination Cream', generic_name: 'Hydroquinone 2% + Tretinoin 0.025% + Mometasone Furoate 0.1%', dosage_form: 'Cream', strength: 'Combined', schedule: '0+0+1', meal_timing: 'Anytime', duration: '4-6 Weeks max', special_instructions: 'স্টেরয়েডযুক্ত ক্রিম: শুধু চিকিৎসকের তত্ত্বাবধানে স্বল্পমেয়াদে দাগের অংশে ব্যবহার করুন।' },
       ],
       advice: [
         'রান্নার চুলার তাপ ও সূর্যের অতিবেগুনি রশ্মি সম্পূর্ণ এড়িয়ে চলুন।',

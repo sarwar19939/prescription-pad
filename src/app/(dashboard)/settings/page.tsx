@@ -9,7 +9,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import Link from 'next/link';
-import { Bot, CheckCircle2, CreditCard, Loader2, Save, Sliders, Sparkles } from 'lucide-react';
+import { CheckCircle2, CreditCard, Loader2, Save, Sliders, Sparkles } from 'lucide-react';
 
 import { db } from '@/db/localDb';
 import { getCurrentTenantId } from '@/services/auth';
@@ -32,17 +32,33 @@ const CLINICAL_FIELDS: Array<{ key: keyof Tenant; label: string; placeholder?: s
 
 export default function SettingsPage() {
   const tenantId = getCurrentTenantId();
-  const tenant = useLiveQuery(() => db.tenants.get(tenantId), [tenantId]);
+  const tenant = useLiveQuery(
+    () => (tenantId ? db.tenants.get(tenantId) : undefined),
+    [tenantId],
+    null,
+  );
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
 
-  if (tenant === undefined) {
+  if (tenant === null) {
     return <Loader2 className="mx-auto mt-10 h-6 w-6 animate-spin text-neutral-400" aria-hidden />;
+  }
+
+  if (tenant === undefined) {
+    return (
+      <div className="mx-auto mt-10 max-w-md rounded-xl border border-amber-200 bg-amber-50 p-5 text-center text-sm text-amber-900">
+        Workspace profile not found locally. Please sign out and sign in again to sync your clinic profile.
+      </div>
+    );
   }
 
   const patch = (fields: Partial<Tenant>) => {
     setSaved(false);
-    void db.tenants.update(tenant.id, fields);
+    void db.tenants.update(tenant.id, {
+      ...fields,
+      updated_at: new Date().toISOString(),
+      sync_status: 'pending',
+    });
   };
 
   const save = async () => {

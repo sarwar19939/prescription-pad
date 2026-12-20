@@ -40,7 +40,7 @@ export const ENDOCRINE_METABOLIC_PROTOCOLS: DiseaseProtocolTemplate[] = [
       {
         brand_name: 'Indever',
         generic_name: 'Propranolol',
-        adult: { dosage_form: 'Tab', strength: '20 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '14-30 Days', special_instructions: 'বুক ধড়ফড় ও হাতের কাঁপুনি কমাতে।' },
+        adult: { dosage_form: 'Tab', strength: '10 mg', schedule: '1+0+1', meal_timing: 'After Meal', duration: '14-30 Days', special_instructions: 'বুক ধড়ফড় ও হাতের কাঁপুনি কমাতে (অ্যাজমায় নিষিদ্ধ)।' },
       },
     ],
     adviceBn: [
