@@ -15,17 +15,22 @@ end $$;
 
 -- 2. Replace user_metadata.tenant_id RLS bypass with strict auth.uid() = tenant_id
 --    (user_metadata is writable by the end user; auth.uid() is server-signed and immutable)
+drop policy if exists tenant_read on tenants;
+drop policy if exists tenant_insert on tenants;
+drop policy if exists tenant_update on tenants;
+drop policy if exists tenant_delete on tenants;
 drop policy if exists tenants_select_own on tenants;
 drop policy if exists tenants_insert_own on tenants;
 drop policy if exists tenants_update_own on tenants;
 drop policy if exists tenants_delete_own on tenants;
+drop policy if exists tenants_tenant_isolation on tenants;
 
 create policy tenants_select_own on tenants for select using (tenant_id = auth.uid());
 create policy tenants_insert_own on tenants for insert with check (tenant_id = auth.uid() and id = auth.uid());
 create policy tenants_update_own on tenants for update using (tenant_id = auth.uid()) with check (tenant_id = auth.uid() and id = auth.uid());
 create policy tenants_delete_own on tenants for delete using (tenant_id = auth.uid());
 
--- Drop & recreate strict policies on all tenant-owned tables
+-- Drop & recreate strict policies on all tenant-owned tables (including 001's tenant_read/insert/update/delete!)
 do $$
 declare
   tbl text;
@@ -39,12 +44,16 @@ begin
     'prescription_templates'
   ]
   loop
+    execute format('drop policy if exists tenant_read on %I', tbl);
+    execute format('drop policy if exists tenant_insert on %I', tbl);
+    execute format('drop policy if exists tenant_update on %I', tbl);
+    execute format('drop policy if exists tenant_delete on %I', tbl);
     execute format('drop policy if exists %I_select_own on %I', tbl, tbl);
     execute format('drop policy if exists %I_insert_own on %I', tbl, tbl);
     execute format('drop policy if exists %I_update_own on %I', tbl, tbl);
     execute format('drop policy if exists %I_delete_own on %I', tbl, tbl);
-
     execute format('drop policy if exists %I_tenant_isolation on %I', tbl, tbl);
+
     execute format('create policy %I_select_own on %I for select using (tenant_id = auth.uid())', tbl, tbl);
     execute format('create policy %I_insert_own on %I for insert with check (tenant_id = auth.uid())', tbl, tbl);
     execute format('create policy %I_update_own on %I for update using (tenant_id = auth.uid()) with check (tenant_id = auth.uid())', tbl, tbl);
