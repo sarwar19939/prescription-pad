@@ -187,7 +187,7 @@ export function PrintableRx({ tenant, patient, encounter, items, reports }: Prin
             )}
 
             {reports.length > 0 && (
-              <PrintList heading="Ix" theme={theme} headingClass={headingSizeClass}>
+              <PrintList heading="Advice" theme={theme} headingClass={headingSizeClass}>
                 {reports.map((r) => {
                   const entries = Object.entries(r.extracted_metrics || {}).filter(([, v]) => String(v || '').trim() !== '');
                   const val = entries.slice(0, 2).map(([k, v]) => (k === 'Result' ? String(v) : `${k}: ${v}`)).join(', ');

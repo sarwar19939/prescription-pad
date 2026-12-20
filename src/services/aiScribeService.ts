@@ -268,6 +268,9 @@ export async function processAudioConsultation(
   }
 
   if (!res.ok) {
+    if (res.status === 401) {
+      throw new Error('আপনার লগইন সেশন পাওয়া যায়নি বা মেয়াদ শেষ হয়েছে। অনুগ্রহ করে Sign Out করে আবার লগইন করুন। (অডিও সংরক্ষণ করতে "Save Audio" বাটনে ক্লিক করুন।)');
+    }
     throw new Error(`Audio extraction failed (${res.status}): ${await res.text().catch(() => '')}`);
   }
 

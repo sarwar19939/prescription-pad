@@ -42,7 +42,7 @@ export function ScribeStatusBanner({ encounterId }: { encounterId: string }) {
               AI অডিও বিশ্লেষণ করছে ({job.durationLabel})…
             </span>
             <span className="text-[11px] text-indigo-700">
-              সাধারণত ৫–২০ সেকেন্ড লাগে। কাজ শেষ হলে নিজে থেকেই C/C, Vitals, History, Ix, Dx ও Rx পূরণ হবে।
+              সাধারণত ৫–২০ সেকেন্ড লাগে। কাজ শেষ হলে নিজে থেকেই C/C, Vitals, History, Advice, Dx ও Rx পূরণ হবে।
             </span>
           </div>
         </div>
@@ -105,7 +105,7 @@ export function ScribeStatusBanner({ encounterId }: { encounterId: string }) {
     s?.vitalsUpdated ? `${s.vitalsUpdated} Vitals` : null,
     s?.drugHistoryAdded ? `${s.drugHistoryAdded} Drug Hx` : null,
     s?.historyAdded ? `${s.historyAdded} H/O` : null,
-    s?.labsAdded ? `${s.labsAdded} Ix` : null,
+    s?.labsAdded ? `${s.labsAdded} Advice` : null,
     s?.diagnosesAdded ? `${s.diagnosesAdded} Dx` : null,
     s?.medicinesAdded ? `${s.medicinesAdded} Rx` : null,
     s?.adviceAdded ? `${s.adviceAdded} Advice` : null,

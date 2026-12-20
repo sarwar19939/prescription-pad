@@ -77,7 +77,7 @@ export function ClinicalInvestigationsSection({
       <div className="flex items-center justify-between gap-1">
         <span className="font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5 text-xs">
           <FlaskConical className="h-3.5 w-3.5 text-teal-600" />
-          Ix
+          Advice
         </span>
         <div className="flex items-center gap-1">
           <button
